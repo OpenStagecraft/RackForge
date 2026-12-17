@@ -34,12 +34,13 @@ function header(title: string, p?: Project) {
 }
 const parameters: Record<string, string[]> = {
   rf_adapter: ['width','length','height','role','fit','rail_end','lock_y','lock_z','lock_diameter','dovetail',
-    'device_holes','channel_z','channel_width','channel_depth','device_depth','wall','ribbed','ear_z','ear_diameter',
+    'device_holes','channel_z','channel_width','channel_depth','wall','ribbed','ear_z','ear_diameter',
     'retention','nut_af','nut_depth','nut_angle','insert_diameter','insert_depth'],
   rf_ear: ['width','height','thickness','setback','adapter_width','boss_x','bolt_z','ear_diameter',
-    'head_diameter','head_depth','rail_x','rail_spacing','rail_diameter','bnc_x','bnc_diameter','bnc_flat'],
-  rf_rear: ['width','height','thickness','run','centre_width','wing','lock_y','lock_z','lock_diameter',
-    'ports','pitch','bnc_diameter','bnc_flat','strain_relief'],
+    'head_diameter','head_depth','rail_x','rail_spacing','rail_diameter','bnc_x','bnc_diameter','bnc_flat',
+    'channel_z','channel_width','channel_depth'],
+  rf_rear: ['width','height','thickness','run','centre_width','wing','wing_z','lock_y','lock_z','lock_diameter',
+    'port_x','bnc_diameter','bnc_flat','strain_relief'],
   rf_template: ['depth','height','holes'],
 }
 function invocation(part: Part): string {
@@ -100,6 +101,25 @@ export function hardwareList(p: Project, layout: Layout): string {
   ]
   return lines.join('\n')
 }
+export function dimensionSheet(p: Project, layout: Layout): string {
+  const n = (value: number) => Number(value.toFixed(2))
+  const rows = layout.parts.filter(part => part.export || part.kind === 'device')
+    .filter(part => part.module !== 'rf_template')
+    .map(part => `| ${comment(part.name).replace(/\|/g,'\\|')} | ${part.origin.map(n).join(', ')} | ${part.size.map(n).join(' × ')} | ${part.sign === -1 ? 'Leftward' : 'Rightward'} |`)
+  return [
+    '# Assembly dimensions', '',
+    'Millimetres throughout. X=0 is rack centre, Y=0 is the front rail plane and Z=0 is the bottom of the faceplate.', '',
+    `- Front panel width: ${p.rack.panelWidth} mm. Horizontal hole spacing: ${p.rack.railSpacing} mm.`,
+    `- Usable chassis envelope: ${p.rack.usableWidth} mm wide × ${p.rack.unitHeight} mm high. ${p.rack.depth===null ? 'Depth unknown.' : 'Usable depth: '+p.rack.depth+' mm.'}`,
+    `- Chassis assembly width: ${n(layout.occupied)} mm. Left/right remaining width: ${n(layout.leftClear)} / ${n(layout.rightClear)} mm.`,
+    `- Left/centre/right hardware: ${p.leftOuter} / ${p.right ? p.centreWidth : 0} / ${p.rightOuter} mm.`,
+    `- Receiver front setback: ${p.frontSetback} mm. Left/right flange spans: ${layout.earWidths.map(n).join(' / ')} mm.`,
+    `- Mating interface: ${p.interfaceVersion}, ${p.tolerance} mm tolerance. Minimum modeled wall: ${p.print.wall} mm.`, '',
+    '| Part | Installation origin X, Y, Z | Planning envelope X × Y × Z | Local +X |',
+    '| --- | --- | --- | --- |', ...rows, '',
+    'Open the assembly SCAD to inspect shape details. Use component parameters for machining and check actual printer and fastener dimensions.', '',
+  ].join('\n')
+}
 export function projectFiles(p: Project, library: string): Record<string,string> {
   const problem = projectProblem(p)
   if (problem) throw new Error(problem)
@@ -112,6 +132,7 @@ export function projectFiles(p: Project, library: string): Record<string,string>
     'project.json': JSON.stringify(p,null,2) + '\n',
     'assembly.scad': assemblySource(p,layout,library),
     'hardware.md': hardwareList(p,layout),
+    'dimensions.md': dimensionSheet(p,layout),
     ...parts,
   }
 }

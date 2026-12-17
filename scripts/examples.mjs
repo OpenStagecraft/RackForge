@@ -3,7 +3,7 @@ import { join } from 'node:path'
 import { defaultProject } from '../core/model.ts'
 import { plan } from '../core/geometry.ts'
 import { coupons, projectFiles } from '../core/export.ts'
-import { fixture, library, profile } from '../tests/fixture.mjs'
+import { rfFixture, library, profile } from '../tests/fixture.mjs'
 
 async function save(dir, files) {
   await mkdir(dir,{recursive:true})
@@ -21,10 +21,5 @@ const bench = defaultProject(samson,samson)
 Object.assign(bench.rack,{panelWidth:500,railSpacing:482,usableWidth:470,depth:350})
 await save('examples/samson-bench',projectFiles(bench,library))
 await save('examples/shure-slxd4-dual',projectFiles(defaultProject(shure,shure),library))
-const measured = fixture()
-measured.centreWidth = 15.3
-measured.rear = {enabled:true,ports:4,setback:40,thickness:4,strainRelief:true}
-measured.adapters.innerLeft.channels = [15,23]
-measured.adapters.innerRight.channels = [15,23]
-await save('examples/synthetic-mixed',projectFiles(measured,library))
+await save('examples/synthetic-mixed',projectFiles(rfFixture(),library))
 await save('prototypes/coupons',coupons(library))

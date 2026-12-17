@@ -6,7 +6,7 @@ import { defaultProject, threadHardware } from '../core/model.ts'
 import { plan } from '../core/geometry.ts'
 import { coupons, makeZip, projectFiles } from '../core/export.ts'
 import { readProfile, readProject } from '../core/io.ts'
-import { fixture, library, profile, synthetic } from './fixture.mjs'
+import { fixture, library, profile, rfFixture, synthetic } from './fixture.mjs'
 
 const ur7 = profile('samson-ur7')
 const shure = profile('shure-slxd4')
@@ -52,7 +52,7 @@ test('custom holes, drill template and mixed depths', () => {
   p.adapters.outerLeft.mode = 'custom'
   p.adapters.outerLeft.holes = synthetic().mounts.left
   const files = projectFiles(p,library)
-  assert.match(files['outerLeft.scad'],/device_holes = \[\[28, 8, 3.4, 6, 2\]/)
+  assert.match(files['outerLeft.scad'],/device_holes = \[\[118, 11, 3.4, 6, 2\]/)
   assert.match(files['outerLeft-template.scad'],/rf_template\(depth, height, holes\);/)
   p.adapters.outerLeft.holes[0].u = 0
   assert.ok(check(p,'hole-edge'))
@@ -67,11 +67,10 @@ test('rejects oversized devices and incompatible joint versions', () => {
 test('cable channel bore, hardware paths and interference checks', () => {
   const p = fixture()
   assert.match(projectFiles(p,library)['innerRight.scad'],/channel_z = \[\]/)
-  p.centreWidth = 15.3
-  p.adapters.innerRight.channels = [15,23]
+  p.adapters.innerRight.channels = [4,34]
   assert.ok(plan(p).canExport)
-  assert.match(projectFiles(p,library)['innerRight.scad'],/channel_z = \[15, 23\]/)
-  p.adapters.innerRight.channels = [8]
+  assert.match(projectFiles(p,library)['innerRight.scad'],/channel_z = \[4, 34\]/)
+  p.adapters.innerRight.channels = [11]
   assert.ok(check(p,'cable-hole'))
   p.adapters.innerRight.channels = [19]
   p.centreWidth = 10
@@ -80,10 +79,10 @@ test('cable channel bore, hardware paths and interference checks', () => {
 test('plain and 4-port rear brackets, front of ear fit and unsuitable panel thickness', () => {
   const p = fixture()
   p.rear.enabled = true
-  assert.match(projectFiles(p,library)['rear-bracket.scad'],/ports = 0/)
+  assert.match(projectFiles(p,library)['rear-bracket.scad'],/port_x = \[\]/)
   p.rear.ports = 4
   p.rear.strainRelief = true
-  assert.match(projectFiles(p,library)['rear-bracket.scad'],/ports = 4/)
+  assert.match(projectFiles(p,library)['rear-bracket.scad'],/port_x = \[[\d.]+, [\d.]+, [\d.]+, [\d.]+\]/)
   p.rear.thickness = 6
   assert.ok(check(p,'rear-bnc'))
   const single = defaultProject(shure,null)
@@ -117,4 +116,44 @@ test('coupons share rail geometry at five tolerance values and manufacturing ZIP
   assert.equal(strFromU8(restored['assembly.scad']),files['assembly.scad'])
   assert.throws(() => readProfile(JSON.stringify({...p.left, id:'oops();'})))
   assert.throws(() => readProject(JSON.stringify({...p, adapterHeight:'include <file>'})))
+})
+
+test('profile channel heights feed the centre, outer adapter and matching ear notches', () => {
+  const p = readProject(JSON.stringify(rfFixture()))
+  const layout = plan(p)
+  assert.ok(layout.canExport)
+  assert.equal(layout.parts.find(part=>part.id==='innerRight-cable-1').size[1],185)
+  assert.equal(layout.parts.find(part=>part.id==='outerLeft-cable-1').origin[1],0)
+  const files = projectFiles(p,library)
+  assert.match(files['innerRight.scad'],/channel_z = \[4, 34\]/)
+  assert.match(files['ear-left.scad'],/channel_z = \[4.1\]/)
+  p.right.cableChannelZ.left = [4,25]
+  assert.ok(check(p,'cable-lock'))
+  p.right.cableChannelZ.left = [4]
+  assert.ok(check(p,'cable-profile'))
+  delete p.right.cableChannelZ
+  assert.doesNotThrow(()=>readProject(JSON.stringify(p)))
+  p.right.cableChannelZ = {left:[4,34],right:null}
+  p.rear.setback = 42
+  assert.ok(check(p,'cable-rear-bend'))
+})
+test('every rear BNC barrel clears the wing faces and rear panel edges', () => {
+  for (const ports of [1,2,3,4]) {
+    const p = rfFixture()
+    p.rear.ports = ports
+    const layout = plan(p)
+    assert.ok(layout.canExport)
+    const bracket = layout.parts.find(part=>part.id==='rear-bracket')
+    const halfWidth = bracket.size[0]/2
+    const wingWidth = bracket.args[5]
+    const centred = bracket.origin[0]+halfWidth
+    const portsInPreview = layout.parts.filter(part=>part.id.startsWith('rear-bnc-'))
+    assert.equal(portsInPreview.length,ports)
+    for (const port of portsInPreview) {
+      const x = Math.abs(port.origin[0]-centred)
+      const radius = p.bnc.bodyDiameter/2
+      assert.ok(x - radius >= p.centreWidth/2 + wingWidth)
+      assert.ok(x + radius <= halfWidth)
+    }
+  }
 })

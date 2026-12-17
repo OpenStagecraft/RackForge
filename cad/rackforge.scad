@@ -92,7 +92,7 @@ module rf_lightening(w,d,h,wall,holes) {
 }
 
 module rf_adapter(w,d,h,role,fit,rail_end,lock_y,lock_z,lock_d,spec,holes,channels,channel_w,channel_d,
-    device_depth,wall,ribbed,ear_z,ear_d,retention,nut_af,nut_d,nut_angle,insert_d,insert_depth) {
+    wall,ribbed,ear_z,ear_d,retention,nut_af,nut_d,nut_angle,insert_d,insert_depth) {
     difference() {
         union() {
             cube([w,d,h]);
@@ -104,7 +104,7 @@ module rf_adapter(w,d,h,role,fit,rail_end,lock_y,lock_z,lock_d,spec,holes,channe
         else
             for (z=ear_z) rf_ear_socket(w,z,ear_d,retention,nut_af,nut_d,nut_angle,insert_d,insert_depth);
         rf_device_holes(w,holes);
-        for (z=channels) rf_channel(z,channel_d,channel_w,device_depth);
+        for (z=channels) rf_channel(z,channel_d,channel_w,d);
         if (ribbed && d>28) rf_lightening(w,d,h,wall,holes);
     }
 }
@@ -120,7 +120,7 @@ module rf_bnc_cut(x,y,z,d,flat,length) {
 }
 
 module rf_ear(w,h,t,setback,adapter_w,boss_x,ear_z,ear_d,head_d,head_depth,
-    rail_x,rail_spacing,rail_d,bnc_x,bnc_d,bnc_flat) {
+    rail_x,rail_spacing,rail_d,bnc_x,bnc_d,bnc_flat,channel_z,channel_w,channel_d) {
     difference() {
         union() {
             cube([w,t,h]);
@@ -134,20 +134,20 @@ module rf_ear(w,h,t,setback,adapter_w,boss_x,ear_z,ear_d,head_d,head_depth,
         for (z=[h/2-rail_spacing/2,h/2+rail_spacing/2])
             rf_y_bore(rail_x,-rf_e,z,rail_d,t+2*rf_e);
         if (!is_undef(bnc_x)) rf_bnc_cut(bnc_x,-rf_e,h/2,bnc_d,bnc_flat,t+2*rf_e);
+        for (z=channel_z) rf_channel(z,channel_d,channel_w,setback);
     }
 }
 
-module rf_rear(w,h,t,run,centre,wing,lock_y,lock_z,lock_d,ports,pitch,bnc_d,bnc_flat,strain_relief) {
+module rf_rear(w,h,t,run,centre,wing,wing_z,lock_y,lock_z,lock_d,port_x,bnc_d,bnc_flat,strain_relief) {
     difference() {
         union() {
             translate([0,run,0]) cube([w,t,h]);
             for (x=[(w-centre)/2-wing,(w+centre)/2])
-                translate([x,0,0]) cube([wing,run+rf_e,h]);
+                translate([x,0,wing_z[0]]) cube([wing,run+rf_e,wing_z[1]-wing_z[0]]);
         }
         for (z=lock_z) rf_x_bore(-rf_e,lock_y,z,lock_d,w+2*rf_e);
-        if (ports > 0)
-            for (i=[0:ports-1])
-                rf_bnc_cut(w/2+(i-(ports-1)/2)*pitch,run-rf_e,h/2,bnc_d,bnc_flat,t+2*rf_e);
+        for (x=port_x)
+            rf_bnc_cut(x,run-rf_e,h/2,bnc_d,bnc_flat,t+2*rf_e);
         if (strain_relief)
             for (x=[w/2-7,w/2+7], z=[4,h-4])
                 hull() for (dx=[-1.5,1.5]) rf_y_bore(x+dx,run-rf_e,z,2.8,t+2*rf_e);
@@ -163,12 +163,19 @@ module rf_template(d,h,holes) {
 }
 
 module rf_coupon(role,fit,w,h,d,lock_d,spec) {
-    rf_adapter(w,d,h,role,fit,d-9,d-4,[h/2],lock_d,spec,[],[],0,0,d,1.6,false,[],0,"none",0,0,0,0,0);
+    rf_adapter(w,d,h,role,fit,d-9,d-4,[h/2],lock_d,spec,[],[],0,0,1.6,false,[],0,"none",0,0,0,0,0);
 }
 
 // Assembly reference geometry.
 module rf_cable(d,diameter) { rf_y_bore(0,0,0,diameter,d); }
-module rf_bulkhead(d,depth) { rf_y_bore(0,0,0,d,depth); }
+module rf_bulkhead(body, opening, flat, panel_t, before, after, handedness=1) {
+    // Simplified nut and connector body sit outside the panel. Only the
+    // narrower threaded shank occupies the cutout.
+    rf_y_bore(0,0,0,body,before);
+    rf_y_bore(0,before+panel_t,0,body,after);
+    scale([handedness,1,1])
+        rf_bnc_cut(0,before-rf_e,0,opening-0.15,max(0,flat-0.075),panel_t+2*rf_e);
+}
 module rf_bolt(span,d) {
     rf_x_bore(-2,0,0,d,span+5);
     rf_x_bore(-2,0,0,5.5,2,6);

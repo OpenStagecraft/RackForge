@@ -353,6 +353,12 @@
             },
             "reinforced": {
               "type": "boolean"
+            },
+            "channelSource": {
+              "enum": [
+                "manual",
+                "profile"
+              ]
             }
           },
           "required": [
@@ -468,6 +474,12 @@
             },
             "reinforced": {
               "type": "boolean"
+            },
+            "channelSource": {
+              "enum": [
+                "manual",
+                "profile"
+              ]
             }
           },
           "required": [
@@ -583,6 +595,12 @@
             },
             "reinforced": {
               "type": "boolean"
+            },
+            "channelSource": {
+              "enum": [
+                "manual",
+                "profile"
+              ]
             }
           },
           "required": [
@@ -698,6 +716,12 @@
             },
             "reinforced": {
               "type": "boolean"
+            },
+            "channelSource": {
+              "enum": [
+                "manual",
+                "profile"
+              ]
             }
           },
           "required": [

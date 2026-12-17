@@ -4,8 +4,8 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { coupons, projectFiles } from '../core/export.ts'
-import { fixture, library, profile } from '../tests/fixture.mjs'
-import { joint } from '../core/geometry.ts'
+import { fixture, library, profile, rfFixture } from '../tests/fixture.mjs'
+import { joint, plan } from '../core/geometry.ts'
 import { defaultProject } from '../core/model.ts'
 
 const executable = process.env.OPENSCAD || 'openscad'
@@ -81,20 +81,89 @@ function render(name, source, bounds, prefix='') {
   const triangles = stlTriangles(readFileSync(mesh))
   console.log(`${filename}: ${triangles.length} triangles, ${inspect(triangles,bounds).join(' × ')} mm`)
 }
-function checkSlide(fit, offset) {
-  const spec = JSON.stringify([joint.rise,joint.root,joint.crown,joint.railStart])
-  const args = `6.7,25,48,${joint.lockDiameter},${spec}`
-  const scad = join(work,'slide.scad')
-  const path = join(work,'slide.stl')
-  const model = `intersection() {
-    translate([0,${offset},0]) rf_coupon(1,${fit},${args});
-    translate([${13.4+fit},0,0]) mirror([1,0,0]) rf_coupon(2,${fit},${args});
-  }`
-  writeFileSync(scad,library+'\n'+model)
+function expectEmpty(name, geometry) {
+  const scad = join(work,'clearance.scad')
+  const path = join(work,'clearance.stl')
+  writeFileSync(scad,library+'\n'+geometry)
   const result = spawnSync(executable,['-o',path,scad],{encoding:'utf8',stdio:['ignore','pipe','pipe']})
   if (result.error) throw result.error
   const report = result.stdout + result.stderr
-  assert.match(report,/current top level object is empty/i,`Coupon collision at fit ${fit} and Y ${offset}. ${report}`)
+  assert.match(report,/current top level object is empty/i,`Collision at ${name}. ${report}`)
+}
+function checkSlide(fit, offset) {
+  const spec = JSON.stringify([joint.rise,joint.root,joint.crown,joint.railStart])
+  const args = `6.7,25,48,${joint.lockDiameter},${spec}`
+  expectEmpty(`coupon fit ${fit}, Y offset ${offset}`,`intersection() {
+    translate([0,${offset},0]) rf_coupon(1,${fit},${args});
+    translate([${13.4+fit},0,0]) mirror([1,0,0]) rf_coupon(2,${fit},${args});
+  }`)
+}
+function call(part) {
+  const value = v => v === null ? 'undef' : Array.isArray(v) ? '['+v.map(value).join(',')+']' : JSON.stringify(v)
+  return part.module+'('+part.args.map(value).join(',')+');'
+}
+function checkRfClearance(project) {
+  const {parts} = plan(project)
+  const find = id => parts.find(part=>part.id===id)
+  const coaxDiameter = project.channel.diameter - 0.04
+  const bracket = find('rear-bracket')
+  const [width,height,thickness,run, , , , , , , ports,bore] = bracket.args
+  for (const [adapterId,earId] of [['outerLeft','ear-left'],['outerRight','ear-right'],['innerLeft',null],['innerRight',null]]) {
+    const adapter = find(adapterId)
+    const length = adapter.args[1]
+    const offset = earId ? project.frontSetback : 0
+    for (const z of adapter.args[11]) {
+      const adapterZ = adapter.origin[2]
+      expectEmpty(`adapter ${adapterId} full coax passage at Z=${z}`,`intersection() {
+        union() {
+          translate([0,${offset},${adapterZ}]) ${call(adapter)}
+          ${earId ? call(find(earId)) : ''}
+        }
+        rf_y_bore(${project.channel.diameter/2},-1,${z+adapterZ},${coaxDiameter},${length+offset+2});
+      }`)
+      if (!earId) {
+        const radius = project.channel.bendRadius
+        const arcStartX = adapter.origin[0] - bracket.origin[0] + adapter.sign * project.channel.diameter/2
+        const arcStartY = adapter.origin[1]+length-bracket.origin[1]
+        const samples = Array.from({length:13},(_,i) => {
+          const angle = i*Math.PI/24
+          return [
+            arcStartX - adapter.sign * radius * (1-Math.cos(angle)),
+            arcStartY + radius * Math.sin(angle),
+            z,
+          ]
+        })
+        const arc = samples.slice(1).map((point,i) =>
+          `hull() { translate(${JSON.stringify(samples[i])}) sphere(d=${coaxDiameter},$fn=12);
+            translate(${JSON.stringify(point)}) sphere(d=${coaxDiameter},$fn=12); }`).join('\n')
+        expectEmpty(`bracket outlet bend for ${adapterId} at Z=${z}`,`intersection() {
+          ${call(bracket)}
+          union() { ${arc} }
+        }`)
+      }
+    }
+  }
+  for (const [index,x] of ports.entries()) {
+    expectEmpty(`BNC ${index+1} nut envelope ahead of the panel`,`intersection() {
+      ${call(bracket)}
+      rf_y_bore(${x},${run-16},${height/2},${project.bnc.bodyDiameter},15.9);
+    }`)
+    expectEmpty(`BNC ${index+1} clear panel bore`,`intersection() {
+      ${call(bracket)}
+      rf_y_bore(${x},${run-0.1},${height/2},${bore-0.1},${thickness+0.2});
+    }`)
+    const reference = find(`rear-bnc-${index+1}`)
+    expectEmpty(`BNC ${index+1} installed reference geometry`,`difference() {
+      intersection() {
+        ${call(bracket)}
+        translate([${x},${run-6},${height/2}]) ${call(reference)}
+      }
+      // Exclude exact nut/plate seating planes. CGAL reports touching faces as an intersection.
+      for (y = [${run}, ${run+thickness}])
+        translate([-1,y-0.002,-1]) cube([${width+2},0.004,${height+2}]);
+    }`)
+  }
+  console.log('RF example: six continuous coax paths with ear reliefs, four sampled cable bends at the bracket and four unobstructed BNC bores and body envelopes')
 }
 try {
   for (const [name,source] of Object.entries(coupons(library))) {
@@ -102,14 +171,13 @@ try {
   }
   for (const fit of [0.15,0.35,0.6]) for (const offset of [-38,-15,0]) checkSlide(fit,offset)
   console.log('Dovetail coupons: no solid intersections in nine sampled slide positions')
-  const p = fixture()
-  p.centreWidth = 15.3
-  p.rear = {enabled:true,ports:4,setback:40,thickness:4,strainRelief:true}
-  p.adapters.innerRight.channels = [15,23]
+  const p = rfFixture()
   const files = projectFiles(p,library)
-  for (const name of ['outerLeft','innerLeft','innerRight','ear-left','rear-bracket','innerLeft-template']) {
+  for (const name of ['outerLeft','outerRight','innerLeft','innerRight','ear-left','ear-right','rear-bracket','innerLeft-template']) {
     render(name+'.scad',files[name+'.scad'],undefined,'synthetic-')
   }
+  render('outerLeft.scad',projectFiles(fixture(),library)['outerLeft.scad'],undefined,'ribbed-')
+  checkRfClearance(p)
   const ur7 = profile('samson-ur7')
   const bench = defaultProject(ur7,ur7)
   Object.assign(bench.rack,{panelWidth:500,railSpacing:482,usableWidth:470,depth:350})

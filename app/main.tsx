@@ -1,0 +1,302 @@
+import { useMemo, useState } from 'react'
+import type { ChangeEvent, ReactNode } from 'react'
+import { createRoot } from 'react-dom/client'
+import { adapterIds, customProfile, defaultProject, GENERATOR, threadHardware } from '../core/model.ts'
+import type { AdapterId, Hole, Profile, Project } from '../core/model.ts'
+import { projectProblem, readProfile, readProject } from '../core/io.ts'
+import { plan } from '../core/geometry.ts'
+import { coupons, hardwareList, makeZip, projectFiles } from '../core/export.ts'
+import library from '../cad/rackforge.scad?raw'
+import { Preview } from './Preview.tsx'
+import './style.css'
+
+const profiles = Object.values(import.meta.glob<Profile>('../profiles/*.json',{eager:true,import:'default'}))
+const shure = profiles.find(p=>p.id==='shure-slxd4')!
+const samson = profiles.find(p=>p.id==='samson-ur7')!
+const adapters: Record<AdapterId,string> = {outerLeft:'Left outer',innerLeft:'Left centre',innerRight:'Right centre',outerRight:'Right outer'}
+const mm = (n: number) => `${n.toFixed(2).replace(/\.?0+$/,'')} mm`
+const json = (value: unknown) => JSON.stringify(value,null,2)+'\n'
+
+function download(name: string, data: string | Uint8Array, mime='text/plain') {
+  const file = typeof data === 'string' ? data : Uint8Array.from(data).buffer
+  const url = URL.createObjectURL(new Blob([file],{type:mime}))
+  const a = document.createElement('a')
+  a.href = url
+  a.download = name
+  a.click()
+  setTimeout(()=>URL.revokeObjectURL(url),2000)
+}
+function Numeric({label,value,onChange,nullable=false}: {label:string; value:number|null; onChange:(n:number|null)=>void; nullable?:boolean}) {
+  return <label>{label}<input type="number" step="any" value={value ?? ''} placeholder={nullable ? 'Unknown' : undefined}
+    onChange={e=>{
+      if (!e.target.value && nullable) onChange(null)
+      else if (Number.isFinite(e.target.valueAsNumber)) onChange(e.target.valueAsNumber)
+    }}/></label>
+}
+function Select({label,value,onChange,options}: {label:string;value:string;onChange:(v:string)=>void;options:[string,string][]}) {
+  return <label>{label}<select value={value} onChange={e=>onChange(e.target.value)}>
+    {options.map(([key,title])=><option key={key} value={key}>{title}</option>)}
+  </select></label>
+}
+function Toggle({children,checked,change,disabled=false}: {children:ReactNode;checked:boolean;change:(value:boolean)=>void;disabled?:boolean}) {
+  return <label className="toggle"><input type="checkbox" checked={checked} disabled={disabled} onChange={e=>change(e.target.checked)}/>{children}</label>
+}
+function Settings({title,children}: {title:string;children:ReactNode}) {
+  return <details className="settings"><summary>{title}</summary><div className="settings-content">{children}</div></details>
+}
+function App() {
+  const [p,setProject] = useState(()=>defaultProject(shure,shure))
+  const [localProfiles,setLocalProfiles] = useState<Profile[]>([])
+  const [notice,setNotice] = useState('')
+  const [part,setPart] = useState('assembly.scad')
+  const [coupon,setCoupon] = useState('coupon-0.35-male.scad')
+  const [preset,setPreset] = useState('shure')
+  const problem = useMemo(()=>projectProblem(p),[p])
+  const layout = useMemo(()=>plan(p),[p])
+  const couponFiles = useMemo(()=>coupons(library),[])
+  const editable = (fn: (draft: Project) => void) => setProject(old=>{
+    const draft=structuredClone(old)
+    fn(draft)
+    return draft
+  })
+  const field = (label:string,value:number,fn:(p:Project,v:number)=>void) =>
+    <Numeric key={label} label={label} value={value} onChange={v=>v!==null && editable(draft=>fn(draft,v))}/>
+  const configured = layout.canExport && !problem
+  function action(fn:()=>void) {
+    try { fn(); setNotice('') } catch (e) { setNotice(e instanceof Error ? e.message : String(e)) }
+  }
+  function choosePreset(value: string) {
+    setPreset(value)
+    setNotice('')
+    const next = value === 'shure' || value === 'single' ? defaultProject(shure,value==='single' ? null : shure)
+      : defaultProject(samson,value==='mixed' ? shure : samson)
+    if (value === 'samson') Object.assign(next,{leftOuter:5,rightOuter:5,centreWidth:9})
+    if (value === 'bench') Object.assign(next.rack,{panelWidth:500,railSpacing:482,usableWidth:470,depth:350})
+    setProject(next)
+  }
+  async function importFile(event: ChangeEvent<HTMLInputElement>, target: 'project'|'left'|'right') {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    try {
+      if (file.size > 250_000) throw new Error('Choose a JSON file under 250 KB.')
+      const text = await file.text()
+      if (target === 'project') {
+        setProject(readProject(text))
+        setPreset('imported')
+      } else {
+        const result = readProfile(text)
+        setLocalProfiles(old=>[...old.filter(pr=>pr.id!==result.id || pr.revision!==result.revision),result])
+        editable(draft=>{draft[target]=result})
+      }
+      setNotice(`Loaded ${file.name}.`)
+    } catch (e) { setNotice(e instanceof Error ? e.message : String(e)) }
+  }
+  const partNames = ['assembly.scad','hardware.md','dimensions.md',...layout.parts.filter(item=>item.export).map(item=>item.id+'.scad')]
+  const selectedPart = partNames.includes(part) ? part : 'assembly.scad'
+  function receiver(side: 'left'|'right') {
+    const current = p[side]
+    const all = [...profiles,...localProfiles]
+    const profileKey = (pr: Profile) => pr.id+'@'+pr.revision
+    const key = current ? profileKey(current) : 'blank'
+    const items: [string,string][] = [...new Map(all.map(pr=>[profileKey(pr),[profileKey(pr),pr.manufacturer+' '+pr.model] as [string,string]])).values()]
+    if (current && !items.some(([code])=>code===key)) items.push([key,current.manufacturer+' '+current.model])
+    items.push(['custom','New custom receiver'])
+    if (side==='right') items.unshift(['blank','Blanking panel'])
+    function select(value: string) {
+      editable(draft=>{
+        if (value==='blank') draft.right=null
+        else draft[side]=value==='custom' ? customProfile() : [...all].reverse().find(pr=>profileKey(pr)===value) ?? customProfile()
+      })
+    }
+    return <div className="receiver">
+      <Select label={side==='left' ? 'Left receiver' : 'Right receiver'} options={items} value={key} onChange={select}/>
+      {current && <p className="micro">{current.chassis.width} × {current.chassis.height} × {current.chassis.depth} mm · rev {current.revision} · {current.verification.synthetic ? 'synthetic' : current.verification.measured ? 'measured' : 'preliminary'}</p>}
+      <Settings title="Dimensions and profile JSON">
+        {current && <>
+          <div className="fields">
+            {(['width','height','depth'] as const).map(k=>field(k+' (mm)',current.chassis[k],(draft,v)=>{
+              const profile=draft[side]
+              if (!profile) return
+              if (!profile.id.startsWith('custom-')) {
+                profile.id='custom-'+(profile.id.length>61 ? profile.id.slice(0,60).replace(/-$/,'') : profile.id)
+                profile.revision=1
+              }
+              profile.chassis[k]=v
+              profile.verification={...customProfile().verification,synthetic:profile.verification.synthetic}
+              profile.provenance='User edited envelope. Confirm mounting data and fit independently.'
+            }))}
+          </div>
+          <button type="button" onClick={()=>download(current.id+'.json',json(current),'application/json')}>Save profile JSON</button>
+          {current.sources.length>0 && <ul className="sources">{current.sources.map((src,i)=><li key={i}>
+            <a href={src.url} target="_blank" rel="noreferrer">{src.title}</a></li>)}</ul>}
+        </>}
+        <label>Load profile JSON<input type="file" accept=".json,application/json" onChange={e=>void importFile(e,side)}/></label>
+      </Settings>
+    </div>
+  }
+  function adapterControls(key: AdapterId) {
+    const a = p.adapters[key]
+    const leftSide = key === 'outerLeft' || key === 'innerRight'
+    const device = key.endsWith('Left') ? p.left : p.right ?? p.left
+    const suggested = device.cableChannelZ?.[leftSide ? 'left' : 'right']
+    const safeEdge = p.print.wall + p.channel.width / 2 + 0.7
+    const defaultZ = [safeEdge,p.adapterHeight-safeEdge]
+    const update = (index:number,change:(h:Hole)=>void) => editable(draft=>change(draft.adapters[key].holes[index]))
+    return <Settings key={key} title={adapters[key]+' adapter'}>
+      <div className="fields">
+        <Select label="Mounting mode" value={a.mode} onChange={v=>editable(draft=>{draft.adapters[key].mode=v as typeof a.mode})}
+          options={ [['blank','Solid drillable blank'],['custom','Custom hole pattern'],['profile','Device profile pattern']] }/>
+        <Select label="RG316 channels" value={String(a.channels.length)} onChange={v=>editable(draft=>{
+          draft.adapters[key].channels=Array.from({length:Number(v)},(_,i)=>a.channels[i] ?? suggested?.[i] ?? Number(defaultZ[i].toFixed(2)))
+        })} options={ [['0','None'],['1','One'],['2','Two']] }/>
+        {a.channels.length > 0 && <Select label="Channel heights from" value={a.channelSource ?? 'manual'}
+          onChange={v=>editable(draft=>{draft.adapters[key].channelSource=v as 'manual'|'profile'})}
+          options={ [['manual','Enter heights manually'],['profile','Use device profile offsets']] }/>}
+        {a.channelSource !== 'profile' && a.channels.map((z,i)=>field(`Channel ${i+1} height (mm)`,z,(draft,v)=>{draft.adapters[key].channels[i]=v}))}
+        {a.channelSource === 'profile' && a.channels.length > 0 &&
+          <p className="micro">{suggested?.length ? `Profile heights: ${suggested.slice(0,a.channels.length).map(mm).join(', ')}` : 'This device side has no recorded channel heights.'}</p>}
+      </div>
+      {key.startsWith('outer') && <Toggle checked={a.reinforced} change={v=>editable(draft=>{draft.adapters[key].reinforced=v})}>Recess web between known screw pads</Toggle>}
+      {a.mode==='custom' && <>
+        <p className="micro">Measure Y rearward from the device front and Z up from the chassis bottom.</p>
+        {a.holes.map((hole,i)=><fieldset key={i}><legend>Hole {i+1}</legend><div className="fields">
+          {(['u','z','diameter'] as const).map(k=><Numeric key={k} label={({u:'Y distance',z:'Z height',diameter:'Clearance diameter'})[k]+' (mm)'}
+            value={hole[k]} onChange={n=>n!==null && update(i,item=>{item[k]=n})}/>)}
+          <label>Chassis thread<input value={hole.thread ?? ''} placeholder="Unknown" onChange={e=>update(i,item=>{item.thread=e.target.value || null})}/></label>
+          <Numeric label="Max insertion (mm)" nullable value={hole.maxInsertion} onChange={v=>update(i,item=>{item.maxInsertion=v})}/>
+          <Toggle checked={!!hole.head} change={v=>update(i,item=>{item.head=v ? {diameter:6,depth:2} : null})}>Add head recess</Toggle>
+          {hole.head && <>
+            <Numeric label="Head diameter (mm)" value={hole.head.diameter} onChange={v=>v!==null && update(i,item=>{if (item.head) item.head.diameter=v})}/>
+            <Numeric label="Head recess depth (mm)" value={hole.head.depth} onChange={v=>v!==null && update(i,item=>{if (item.head) item.head.depth=v})}/>
+          </>}
+        </div><button type="button" onClick={()=>editable(draft=>{draft.adapters[key].holes.splice(i,1)})}>Remove hole</button></fieldset>)}
+        <button type="button" disabled={a.holes.length>=32} onClick={()=>editable(draft=>{
+          draft.adapters[key].holes.push({u:25,z:9,diameter:3.4,thread:null,maxInsertion:null,head:null})
+        })}>Add mounting hole</button>
+      </>}
+    </Settings>
+  }
+  return <>
+    <header className="mast"><div><span className="brand-mark" aria-hidden="true">▰</span><h1>RackForge</h1><span className="tag">v{GENERATOR} prototype</span></div>
+      <p>Configure modular rack adapters and export printable CAD.</p></header>
+    <main>
+      <aside className="card configuration">
+        <h2>Configuration</h2>
+        <Select label="Load preset" value={preset} onChange={choosePreset}
+          options={ [['shure','Dual Shure SLXD4'],['samson','Dual Samson UR7 · 449 mm study'],['bench','Dual Samson UR7 · bench model'],
+            ['mixed','Samson UR7 + Shure SLXD4'],['single','Single Shure + blanking panel'],...(preset==='imported' ? [['imported','Imported project'] as [string,string]] : [])] }/>
+        {receiver('left')}{receiver('right')}
+        <Settings title="Rack envelope">
+          <div className="fields">
+            {([
+              ['panelWidth','Front panel width'],['railSpacing','Rail spacing'],['usableWidth','Usable chassis width'],
+              ['unitHeight','Usable rack height'],['panelHeight','Rack flange height'],['railHoleSpacing','Vertical hole spacing'],
+              ['railHoleDiameter','Rail hole diameter'],['installX','Width clearance budget'],['installZ','Height clearance budget'],
+            ] as const).map(([key,label])=>field(label+' (mm)',p.rack[key],(d,v)=>{d.rack[key]=v}))}
+            <Numeric label="Rack depth (mm)" nullable value={p.rack.depth} onChange={v=>editable(d=>{d.rack.depth=v})}/>
+            {field('Horizontal offset (mm)',p.offsetX,(d,v)=>{d.offsetX=v})}
+            {field('Device setback (mm)',p.frontSetback,(d,v)=>{d.frontSetback=v})}
+          </div>
+        </Settings>
+        <Settings title="Connector and rack ears">
+          <div className="fields">
+            {field('Left outer thickness (mm)',p.leftOuter,(d,v)=>{d.leftOuter=v})}
+            {field('Right outer thickness (mm)',p.rightOuter,(d,v)=>{d.rightOuter=v})}
+            {p.right && field('Centre assembly width (mm)',p.centreWidth,(d,v)=>{d.centreWidth=v})}
+            {p.right && field('Dovetail fit (mm)',p.tolerance,(d,v)=>{d.tolerance=v})}
+            {field('Adapter height (mm)',p.adapterHeight,(d,v)=>{d.adapterHeight=v})}
+            <Select label="Ear thread" value={p.hardware.thread} onChange={v=>editable(d=>{d.hardware=threadHardware(v as Project['hardware']['thread'])})}
+              options={ [['M3','M3'],['M4','M4'],['M5','M5']] }/>
+            <Select label="Ear retention" value={p.hardware.retention} onChange={v=>editable(d=>{d.hardware.retention=v as Project['hardware']['retention']})}
+              options={ [['captive','Side-loaded hex nut'],['insert','Heat set insert'],['metal','Custom metal hardware pilot']] }/>
+            {([
+              ['clearance','Screw clearance'],['nutAF','Nut across flats'],['nutDepth','Nut thickness'],['headDiameter','Head diameter'],
+              ['headDepth','Head recess depth'],['insertDiameter','Insert bore diameter'],['insertDepth','Insert seat depth'],
+            ] as const).map(([key,label])=>field(label+' (mm)',p.hardware[key],(d,v)=>{d.hardware[key]=v}))}
+            <Select label="Nut rotation" value={String(p.hardware.nutAngle)} onChange={v=>editable(d=>{d.hardware.nutAngle=v==='30'?30:0})} options={ [['0','0°'],['30','30°']] }/>
+            {(['leftEar','rightEar'] as const).map((key,index)=><fieldset key={key}>
+              <legend>{key==='leftEar'?'Left ear':p.right?'Right ear':'Blanking panel'}</legend>
+              <Select label="Construction" value={p[key].kind} onChange={v=>editable(d=>{d[key].kind=v as 'printed'|'metal'})}
+                options={ [['printed','Printed part'],['metal','Metal reference envelope']] }/>
+              {field('Flange thickness (mm)',p[key].thickness,(d,v)=>{d[key].thickness=v})}
+              <Toggle checked={p[key].frontBnc} change={v=>editable(d=>{d[key].frontBnc=v})}
+                disabled={!p[key].frontBnc && !layout.frontBncAvailable[index]}>Front BNC port</Toggle>
+              {!layout.frontBncAvailable[index] && <p className="micro">BNC body or flange does not clear the current panel.</p>}
+            </fieldset>)}
+          </div>
+        </Settings>
+        {adapterIds.filter(key=>p.right || !key.startsWith('inner')).map(adapterControls)}
+        <Settings title="Rear bracket and RF clearances">
+          <Toggle checked={p.rear.enabled} change={v=>editable(d=>{d.rear.enabled=v})}>Add rear joining bracket</Toggle>
+          <div className="fields">
+            {p.rear.enabled && <>
+              <Select label="Rear BNC openings" value={String(p.rear.ports)} onChange={v=>editable(d=>{d.rear.ports=Number(v) as Project['rear']['ports']})}
+                options={ [['0','None'],['1','One'],['2','Two'],['3','Three'],['4','Four']] }/>
+              {field('Rear setback (mm)',p.rear.setback,(d,v)=>{d.rear.setback=v})}
+              {field('Rear panel thickness (mm)',p.rear.thickness,(d,v)=>{d.rear.thickness=v})}
+              <Toggle checked={p.rear.strainRelief} change={v=>editable(d=>{d.rear.strainRelief=v})}>Add strap slots</Toggle>
+            </>}
+            {field('BNC cutout diameter (mm)',p.bnc.diameter,(d,v)=>{d.bnc.diameter=v})}
+            <Numeric label="BNC flat from center (mm)" value={p.bnc.flat} nullable onChange={v=>editable(d=>{d.bnc.flat=v})}/>
+            {field('BNC body clearance (mm)',p.bnc.bodyDiameter,(d,v)=>{d.bnc.bodyDiameter=v})}
+            {field('BNC max panel (mm)',p.bnc.maxPanel,(d,v)=>{d.bnc.maxPanel=v})}
+            {field('Channel width (mm)',p.channel.width,(d,v)=>{d.channel.width=v})}
+            {field('Channel depth (mm)',p.channel.depth,(d,v)=>{d.channel.depth=v})}
+            {field('Coax diameter (mm)',p.channel.diameter,(d,v)=>{d.channel.diameter=v})}
+            {field('Cable bend target (mm)',p.channel.bendRadius,(d,v)=>{d.channel.bendRadius=v})}
+          </div>
+          <p className="micro">RF-DT1 occupies the centre BNC barrel space. Use a wide rack ear or a separate RF panel.</p>
+        </Settings>
+        <Settings title="Print assumptions">
+          <div className="fields">
+            <Select label="Material" value={p.print.material} onChange={v=>editable(d=>{d.print.material=v as Project['print']['material']})}
+              options={ [['PETG','PETG'],['ASA','ASA'],['nylon','Nylon']] }/>
+            {field('Nozzle (mm)',p.print.nozzle,(d,v)=>{d.print.nozzle=v})}
+            {field('Minimum wall (mm)',p.print.wall,(d,v)=>{d.print.wall=v})}
+          </div>
+        </Settings>
+        <Toggle checked={p.experimental} change={v=>editable(d=>{d.experimental=v})}>Allow unverified prototype exports</Toggle>
+        <label>Load project JSON<input type="file" accept=".json,application/json" onChange={e=>void importFile(e,'project')}/></label>
+      </aside>
+      <div className="results">
+        <Preview layout={layout}/>
+        <section className="card">
+          <div className="section-title"><h2>Fit checks</h2><span className={configured?'status ready':'status invalid'}>
+            {configured ? layout.issues.some(i=>i.severity==='unverified') ? 'Prototype export available' : 'Export available' : 'Manufacturing export blocked'}</span></div>
+          <dl className="metrics">
+            <div><dt>Assembly / usable width</dt><dd>{mm(layout.occupied)} / {mm(p.rack.usableWidth)}</dd></div>
+            <div><dt>Remaining width</dt><dd>{mm(layout.remaining)}</dd></div>
+            <div><dt>Chassis / rack height</dt><dd>{mm(layout.height)} / {mm(p.rack.unitHeight)}</dd></div>
+            <div><dt>Left / centre / right hardware</dt><dd>{mm(p.leftOuter)} / {mm(p.right?p.centreWidth:0)} / {mm(p.rightOuter)}</dd></div>
+            <div><dt>Left / right ear width</dt><dd>{layout.earWidths.map(mm).join(' / ')}</dd></div>
+            <div><dt>Left / right side clearance</dt><dd>{mm(layout.leftClear)} / {mm(layout.rightClear)}</dd></div>
+          </dl>
+          {problem && <p role="alert" className="issue error">{problem}</p>}
+          <ul className="issues">{[...layout.issues].sort((a,b)=>['error','warning','unverified'].indexOf(a.severity)-['error','warning','unverified'].indexOf(b.severity))
+            .map((issue,i)=><li className={'issue '+issue.severity} key={i}><strong>{issue.severity}</strong> {issue.message}</li>)}</ul>
+        </section>
+        <section className="card exports">
+          <h2>Manufacturing files</h2>
+          <div className="export-actions">
+            <button type="button" className="primary" disabled={!configured} onClick={()=>action(()=>download('rackforge-project.zip',makeZip(projectFiles(p,library)),'application/zip'))}>Download CAD package</button>
+            <button type="button" onClick={()=>download('project.json',json(p),'application/json')}>Save project JSON</button>
+          </div>
+          <div className="export-row">
+            <Select label="Individual file" value={selectedPart} onChange={setPart} options={partNames.map(name=>[name,name])}/>
+            <button type="button" disabled={!configured} onClick={()=>action(()=>download(selectedPart,projectFiles(p,library)[selectedPart]))}>Download file</button>
+          </div>
+          <div className="export-row">
+            <Select label="RF-DT1 coupon" value={coupon} onChange={setCoupon} options={Object.keys(couponFiles).map(name=>[name,name])}/>
+            <button type="button" onClick={()=>download(coupon,couponFiles[coupon])}>Download coupon</button>
+            <button type="button" onClick={()=>download('rackforge-coupons.zip',makeZip(couponFiles),'application/zip')}>All coupons</button>
+          </div>
+          <details><summary>Hardware and assembly notes</summary><pre>{hardwareList(p,layout)}</pre></details>
+          <p className="micro">Open a component SCAD in OpenSCAD, render it, then export STL. Use a rack shelf for receiver support during fit checks.</p>
+          {notice && <p role="status" className="issue">{notice}</p>}
+        </section>
+      </div>
+    </main>
+  </>
+}
+createRoot(document.getElementById('root')!).render(<App/>)

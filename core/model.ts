@@ -1,5 +1,5 @@
 export const INTERFACE = 'RF-DT1'
-export const GENERATOR = '0.1.0'
+export const GENERATOR = '0.1.1'
 
 export type Side = 'left' | 'right' | 'rear' | 'front'
 export type Vec = [number, number, number]
@@ -25,6 +25,7 @@ export type Profile = {
   frontPanel: (Dimensions & { x: number; y: number; z: number }) | null
   massKg: number | null
   mounts: Record<'left' | 'right' | 'rear', Hole[] | null>
+  cableChannelZ?: Record<'left' | 'right', number[] | null>
   connectors: Zone[] | null
   vents: Zone[] | null
   recesses: Zone[] | null
@@ -37,7 +38,7 @@ export type Profile = {
 
 export const adapterIds = ['outerLeft', 'innerLeft', 'innerRight', 'outerRight'] as const
 export type AdapterId = typeof adapterIds[number]
-export type AdapterOptions = { mode: 'blank' | 'profile' | 'custom'; holes: Hole[]; channels: number[]; reinforced: boolean }
+export type AdapterOptions = { mode: 'blank' | 'profile' | 'custom'; holes: Hole[]; channels: number[]; channelSource?: 'manual' | 'profile'; reinforced: boolean }
 export type Ear = { kind: 'printed' | 'metal'; thickness: number; frontBnc: boolean }
 export type Hardware = {
   thread: 'M3' | 'M4' | 'M5'
@@ -91,7 +92,7 @@ export function defaultProject(left: Profile, right: Profile | null): Project {
     adapters: {outerLeft: adapter(), innerLeft: adapter(), innerRight: adapter(), outerRight: adapter()},
     channel: {width: 3.4, depth: 3, diameter: 2.5, bendRadius: 25},
     bnc: {diameter: 13, flat: null, bodyDiameter: 18, maxPanel: 5},
-    frontCentre: false, rear: {enabled: false, ports: 0, setback: 34, thickness: 4, strainRelief: false},
+    frontCentre: false, rear: {enabled: false, ports: 0, setback: 46, thickness: 4, strainRelief: false},
     print: {material: 'PETG', nozzle: 0.4, wall: 1.6}, experimental: true,
   }
 }
@@ -100,7 +101,7 @@ export function customProfile(): Profile {
     schemaVersion: 1, revision: 1, id: 'custom-receiver', manufacturer: 'Custom', model: 'Receiver',
     category: 'wireless receiver', chassis: {width: 197, height: 42, depth: 150}, roundedHeight: false,
     frontPanel: null, massKg: null, mounts: {left: null, right: null, rear: null},
-    connectors: null, vents: null, recesses: null, antennas: null, orientations: ['upright'], sources: [],
+    cableChannelZ: {left:null,right:null}, connectors: null, vents: null, recesses: null, antennas: null, orientations: ['upright'], sources: [],
     provenance: 'User supplied values. Confirm dimensions and mounting features independently.',
     verification: {preliminary: true, measured: false, cadFit: false, testPrinted: false, fitTested: false,
       mechanicallyTested: false, synthetic: false},

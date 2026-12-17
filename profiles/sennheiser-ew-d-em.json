@@ -44,5 +44,9 @@
     "fitTested": false,
     "mechanicallyTested": false,
     "synthetic": false
+  },
+  "cableChannelZ": {
+    "left": null,
+    "right": null
   }
 }
