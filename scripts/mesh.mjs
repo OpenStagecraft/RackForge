@@ -108,7 +108,10 @@ function checkRfClearance(project) {
   const find = id => parts.find(part=>part.id===id)
   const coaxDiameter = project.channel.diameter - 0.04
   const bracket = find('rear-bracket')
-  const [width,height,thickness,run, , , , , , , ports,bore] = bracket.args
+  const panel = find('rear-bnc-panel')
+  const [width,height,thickness,boltZ,boltD,ports,bore] = panel.args
+  const panelOffset = panel.origin.map((value,i)=>value-bracket.origin[i])
+  const carrierOffset = panelOffset.map(value=>-value)
   for (const [adapterId,earId] of [['outerLeft','ear-left'],['outerRight','ear-right'],['innerLeft',null],['innerRight',null]]) {
     const adapter = find(adapterId)
     const length = adapter.args[1]
@@ -131,36 +134,49 @@ function checkRfClearance(project) {
           return [
             arcStartX - adapter.sign * radius * (1-Math.cos(angle)),
             arcStartY + radius * Math.sin(angle),
-            z,
+            z+adapter.origin[2]-bracket.origin[2],
           ]
         })
         const arc = samples.slice(1).map((point,i) =>
           `hull() { translate(${JSON.stringify(samples[i])}) sphere(d=${coaxDiameter},$fn=12);
             translate(${JSON.stringify(point)}) sphere(d=${coaxDiameter},$fn=12); }`).join('\n')
         expectEmpty(`bracket outlet bend for ${adapterId} at Z=${z}`,`intersection() {
-          ${call(bracket)}
+          union() {
+            ${call(bracket)}
+            translate(${JSON.stringify(panelOffset)}) ${call(panel)}
+          }
           union() { ${arc} }
         }`)
       }
     }
   }
+  // Use the panel frame for mounting probes and model the 24 mm tool envelope.
+  for (const z of boltZ) {
+    expectEmpty(' aligned M3 plate attachment through carrier and plate',`intersection() {
+      union() {
+        ${call(panel)}
+        translate(${JSON.stringify(carrierOffset)}) ${call(bracket)}
+      }
+      rf_y_bore(${width/2},${-bracket.args[2]-0.1},${z},${boltD-0.1},${thickness+bracket.args[2]+0.2});
+    }`)
+  }
   for (const [index,x] of ports.entries()) {
-    expectEmpty(`BNC ${index+1} nut envelope ahead of the panel`,`intersection() {
-      ${call(bracket)}
-      rf_y_bore(${x},${run-16},${height/2},${project.bnc.bodyDiameter},15.9);
+    expectEmpty(`BNC ${index+1} wrench envelope ahead of the plate`,`intersection() {
+      translate(${JSON.stringify(carrierOffset)}) ${call(bracket)}
+      rf_y_bore(${x},-20,${height/2},24,19.9);
     }`)
     expectEmpty(`BNC ${index+1} clear panel bore`,`intersection() {
-      ${call(bracket)}
-      rf_y_bore(${x},${run-0.1},${height/2},${bore-0.1},${thickness+0.2});
+      ${call(panel)}
+      rf_y_bore(${x},-0.1,${height/2},${bore-0.1},${thickness+0.2});
     }`)
     const reference = find(`rear-bnc-${index+1}`)
     expectEmpty(`BNC ${index+1} installed reference geometry`,`difference() {
       intersection() {
-        ${call(bracket)}
-        translate([${x},${run-6},${height/2}]) ${call(reference)}
+        ${call(panel)}
+        translate([${x},${reference.origin[1]-panel.origin[1]},${height/2}]) ${call(reference)}
       }
-      // Exclude exact nut/plate seating planes. CGAL reports touching faces as an intersection.
-      for (y = [${run}, ${run+thickness}])
+      // Exclude exact seating faces, which CGAL reports as intersections.
+      for (y = [0,${thickness}])
         translate([-1,y-0.002,-1]) cube([${width+2},0.004,${height+2}]);
     }`)
   }
@@ -174,7 +190,7 @@ try {
   console.log('Dovetail coupons: no solid intersections in nine sampled slide positions')
   const p = rfFixture()
   const files = projectFiles(p,library)
-  for (const name of ['outerLeft','outerRight','innerLeft','innerRight','ear-left','ear-right','rear-bracket','innerLeft-template']) {
+  for (const name of ['outerLeft','outerRight','innerLeft','innerRight','ear-left','ear-right','rear-bracket','rear-bnc-panel','innerLeft-template']) {
     render(name+'.scad',files[name+'.scad'],undefined,'synthetic-')
   }
   render('outerLeft.scad',projectFiles(fixture(),library)['outerLeft.scad'],undefined,'ribbed-')

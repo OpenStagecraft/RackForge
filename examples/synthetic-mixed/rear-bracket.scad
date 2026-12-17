@@ -1,4 +1,4 @@
-// RackForge 0.1.1 • Rear antenna and joining bracket
+// RackForge 0.1.1 • Compact rear plate carrier
 // Mating interface: RF-DT1 • units: mm
 // Plastic fit proof. Keep equipment independently supported during fit checks.
 // Left: synthetic-197-42-152 revision 1 | right: synthetic-204-43-169 revision 1
@@ -115,10 +115,12 @@ module rf_adapter(w,d,h,role,fit,rail_end,lock_y,lock_z,lock_d,spec,holes,channe
     }
 }
 
-module rf_bnc_cut(x,y,z,d,flat,length) {
+module rf_bnc_cut(x,y,z,d,flat,length,double_flat=false) {
     intersection() {
         rf_y_bore(x,y,z,d,length);
-        if (flat > 0)
+        if (flat > 0 && double_flat)
+            translate([x-flat,y-rf_e,z-d]) cube([2*flat,length+2*rf_e,2*d]);
+        else if (flat > 0)
             translate([x-d,y-rf_e,z-d]) cube([d+flat,length+2*rf_e,2*d]);
         else
             translate([x-d,y-rf_e,z-d]) cube([2*d,length+2*rf_e,2*d]);
@@ -144,7 +146,7 @@ module rf_ear(w,h,t,setback,adapter_w,boss_x,ear_z,ear_d,head_d,head_depth,
     }
 }
 
-module rf_rear(w,h,t,run,centre,wing,wing_z,lock_y,lock_z,lock_d,port_x,bnc_d,bnc_flat,strain_relief) {
+module rf_rear(w,h,t,run,centre,wing,wing_z,lock_y,lock_z,lock_d,port_x,bnc_d,bnc_flat,strain_relief,panel_bolt_z=[]) {
     difference() {
         union() {
             translate([0,run,0]) cube([w,t,h]);
@@ -152,11 +154,23 @@ module rf_rear(w,h,t,run,centre,wing,wing_z,lock_y,lock_z,lock_d,port_x,bnc_d,bn
                 translate([x,0,wing_z[0]]) cube([wing,run+rf_e,wing_z[1]-wing_z[0]]);
         }
         for (z=lock_z) rf_x_bore(-rf_e,lock_y,z,lock_d,w+2*rf_e);
+        for (z=panel_bolt_z) rf_y_bore(w/2,run-rf_e,z,lock_d,t+2*rf_e);
         for (x=port_x)
             rf_bnc_cut(x,run-rf_e,h/2,bnc_d,bnc_flat,t+2*rf_e);
         if (strain_relief)
             for (x=[w/2-7,w/2+7], z=[4,h-4])
                 hull() for (dx=[-1.5,1.5]) rf_y_bore(x+dx,run-rf_e,z,2.8,t+2*rf_e);
+    }
+}
+
+module rf_bnc_panel(w,h,t,bolt_z,bolt_d,port_x,bnc_d,bnc_flat,double_flat,strain_relief) {
+    difference() {
+        cube([w,t,h]);
+        for (z=bolt_z) rf_y_bore(w/2,-rf_e,z,bolt_d,t+2*rf_e);
+        for (x=port_x) rf_bnc_cut(x,-rf_e,h/2,bnc_d,bnc_flat,t+2*rf_e,double_flat);
+        if (strain_relief)
+            for (x=[w/2-7,w/2+7], z=[4,h-4])
+                hull() for (dx=[-1.5,1.5]) rf_y_bore(x+dx,-rf_e,z,2.8,t+2*rf_e);
     }
 }
 
@@ -174,13 +188,13 @@ module rf_coupon(role,fit,w,h,d,lock_d,spec) {
 
 // Assembly reference geometry.
 module rf_cable(d,diameter) { rf_y_bore(0,0,0,diameter,d); }
-module rf_bulkhead(body, opening, flat, panel_t, before, after, handedness=1) {
+module rf_bulkhead(body, opening, flat, panel_t, before, after, handedness=1, double_flat=false) {
     // Simplified nut and connector body sit outside the panel. Only the
     // narrower threaded shank occupies the cutout.
     rf_y_bore(0,0,0,body,before);
     rf_y_bore(0,before+panel_t,0,body,after);
     scale([handedness,1,1])
-        rf_bnc_cut(0,before-rf_e,0,opening-0.15,max(0,flat-0.075),panel_t+2*rf_e);
+        rf_bnc_cut(0,before-rf_e,0,opening-0.15,max(0,flat-0.075),panel_t+2*rf_e,double_flat);
 }
 module rf_bolt(span,d) {
     rf_x_bore(-2,0,0,d,span+5);
@@ -188,19 +202,20 @@ module rf_bolt(span,d) {
     rf_x_bore(span,0,0,6.4,2.5,6);
 }
 
-width = 110.9;
-height = 38;
+width = 23.3;
+height = 18.6;
 thickness = 4;
 run = 47;
 centre_width = 13.7;
 wing = 3.2;
-wing_z = [9.7, 28.3];
+wing_z = [0, 18.6];
 lock_y = 5;
-lock_z = [13, 25];
+lock_z = [3.3, 15.3];
 lock_diameter = 3.4;
-port_x = [10.6, 34.8, 76.1, 100.3];
+port_x = [];
 bnc_diameter = 13;
 bnc_flat = 0;
-strain_relief = true;
+strain_relief = false;
+panel_bolt_z = [3.3, 15.3];
 
-rf_rear(width, height, thickness, run, centre_width, wing, wing_z, lock_y, lock_z, lock_diameter, port_x, bnc_diameter, bnc_flat, strain_relief);
+rf_rear(width, height, thickness, run, centre_width, wing, wing_z, lock_y, lock_z, lock_diameter, port_x, bnc_diameter, bnc_flat, strain_relief, panel_bolt_z);

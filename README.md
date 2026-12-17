@@ -25,7 +25,7 @@ The browser depicts planning envelopes. Open the standalone `assembly.scad` for 
 
 After the first push, set **Settings → Pages → Build and deployment → Source** to **GitHub Actions**. Then open **Actions → Deploy RackForge to GitHub Pages → Run workflow** and select `main` to publish the first build. Subsequent pushes to `main` build and deploy automatically. The workflow publishes the generated `dist/` folder and reports the site URL in its deployment job.
 
-See the [CNC preset fit review](docs/CNC_PRESET_REVIEW.md) for preset clearances, antenna routing and the checks that still need hardware measurements.
+See the [CNC preset fit review](docs/CNC_PRESET_REVIEW.md) for preset clearances, antenna routing and the checks that still need hardware measurements. The [rear BNC mounting guide](docs/REAR_BNC_MOUNT.md) covers connector selection and the removable plate.
 
 ## From fit proof to CNC
 

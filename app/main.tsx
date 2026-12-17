@@ -307,18 +307,22 @@ function App() {
         {adapterIds.filter(key=>p.right || !key.startsWith('inner')).map(adapterControls)}
         <Settings title="Rear bracket and RF clearances">
           {!p.rear.enabled && layout.parts.some(part=>part.id==='rear-bracket') &&
-            <p className="micro">Antenna relocation adds a rear bracket. Use the controls below to set your own bracket options.</p>}
+            <p className="micro">Antenna relocation adds a compact carrier and a removable BNC mounting plate.</p>}
           <Toggle checked={p.rear.enabled} change={v=>editable(d=>{d.rear.enabled=v})}>Add rear joining bracket</Toggle>
           <div className="fields">
             {p.rear.enabled && <>
               <Select label="Rear BNC openings" value={String(p.rear.ports)} onChange={v=>editable(d=>{d.rear.ports=Number(v) as Project['rear']['ports']})}
                 options={ [['0','None'],['1','One'],['2','Two'],['3','Three'],['4','Four']] }/>
               {field('Rear setback (mm)',p.rear.setback,(d,v)=>{d.rear.setback=v})}
-              {field('Rear panel thickness (mm)',p.rear.thickness,(d,v)=>{d.rear.thickness=v})}
+              {field('Rear carrier wall (mm)',p.rear.thickness,(d,v)=>{d.rear.thickness=v})}
               <Toggle checked={p.rear.strainRelief} change={v=>editable(d=>{d.rear.strainRelief=v})}>Add strap slots</Toggle>
             </>}
+            {field('Rear BNC plate thickness (mm)',p.rear.panelThickness ?? 2.5,(d,v)=>{d.rear.panelThickness=v})}
+            {field('Rear BNC wrench clearance (diameter, mm)',p.bnc.rearToolDiameter ?? 24,(d,v)=>{d.bnc.rearToolDiameter=v})}
+            {field('Rear BNC plug clearance (depth per face, mm)',p.bnc.rearPlugDepth ?? 20,(d,v)=>{d.bnc.rearPlugDepth=v})}
+            <Toggle checked={p.bnc.rearDoubleFlat ?? false} disabled={p.bnc.flat===null} change={v=>editable(d=>{d.bnc.rearDoubleFlat=v})}>Two opposing flats on rear BNC cutouts</Toggle>
             {field('BNC cutout diameter (mm)',p.bnc.diameter,(d,v)=>{d.bnc.diameter=v})}
-            <Numeric label="BNC flat from center (mm)" value={p.bnc.flat} nullable onChange={v=>editable(d=>{d.bnc.flat=v})}/>
+            <Numeric label="BNC flat from center (mm)" value={p.bnc.flat} nullable onChange={v=>editable(d=>{d.bnc.flat=v;if (v===null) delete d.bnc.rearDoubleFlat})}/>
             {field('BNC body clearance (mm)',p.bnc.bodyDiameter,(d,v)=>{d.bnc.bodyDiameter=v})}
             {field('BNC max panel (mm)',p.bnc.maxPanel,(d,v)=>{d.bnc.maxPanel=v})}
             {field('Channel width (mm)',p.channel.width,(d,v)=>{d.channel.width=v})}

@@ -14,7 +14,7 @@ test('CNC review package includes part parameters and machining callouts', () =>
   assert.equal(manifest.purpose,'cnc-review')
   assert.equal(manifest.units,'mm')
   assert.equal(manifest.schemaVersion,2)
-  assert.equal(manifest.parts.length,5)
+  assert.equal(manifest.parts.length,6)
   const outer = manifest.parts.find(part=>part.id==='outerLeft')
   assert.equal(outer.taps,null)
   assert.deepEqual(outer.integralEar.adapterOffset,[6,0.1])

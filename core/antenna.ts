@@ -106,16 +106,18 @@ export function resolveAntennaRouting(p: Project, inspect: Inspect, requiredCent
     const required = counts[target]
     if (!required) continue
     let candidate: Project | null = null
+    let reason: string | undefined
     if (target==='front') candidate = withFrontBulkheads(project,required,inspect)
     else if (project.right) {
       const ports = Math.max(project.rear.ports,required) as Project['rear']['ports']
       const rear = {...project.rear,enabled:true,ports}
       const next = {...project,rear}
       if (respectsChecks(project,next,inspect)) candidate = next
+      else reason = inspect(next).issues.find(issue=>issue.severity==='error' && issue.code.startsWith('rear-'))?.message
     }
     if (candidate) project = candidate
     else {
-      issues.push({severity:'warning',code:'antenna-panel',message:`The ${target} layout needs a separate ${required}-port bulkhead panel. The current rack, brackets or depth do not clear all ${required} ports.`})
+      issues.push({severity:'warning',code:'antenna-panel',message:`The ${target} layout needs a separate ${required}-port bulkhead panel. ${reason ?? `The current rack, brackets or depth do not clear all ${required} ports.`}`})
       routes.filter(route=>route.target===target).forEach(route=>{route.externalPanel=true})
     }
   }

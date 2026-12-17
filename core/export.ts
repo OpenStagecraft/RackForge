@@ -40,7 +40,8 @@ const parameters: Record<string, string[]> = {
     'head_diameter','head_depth','rail_x','rail_spacing','rail_diameter','bnc_x','bnc_diameter','bnc_flat',
     'channel_z','channel_width','channel_depth'],
   rf_rear: ['width','height','thickness','run','centre_width','wing','wing_z','lock_y','lock_z','lock_diameter',
-    'port_x','bnc_diameter','bnc_flat','strain_relief'],
+    'port_x','bnc_diameter','bnc_flat','strain_relief','panel_bolt_z'],
+  rf_bnc_panel: ['width','height','thickness','bolt_z','bolt_diameter','port_x','bnc_diameter','bnc_flat','double_flat','strain_relief'],
   rf_template: ['depth','height','holes'],
 }
 function invocation(part: Part): string {
@@ -80,6 +81,8 @@ export function hardwareList(p: Project, layout: Layout): string {
   const ears = p.hardware
   const earScrews = 2 * (['left','right'] as const).filter(side=>!integralEar(p,side)).length
   const channelCount = layout.parts.filter(part => part.module === 'rf_cable').length
+  const rearPanel = layout.parts.find(part=>part.module==='rf_bnc_panel')
+  const rearCarrier = layout.parts.find(part=>part.id==='rear-bracket')
   const bncCount = layout.parts.filter(part => part.module === 'rf_bulkhead').length
   const lock = layout.parts.find(part=>part.module==='rf_bolt')
   const minimumLockLength = Math.ceil(Number(lock?.args[0] ?? p.centreWidth) + 5)
@@ -94,6 +97,8 @@ export function hardwareList(p: Project, layout: Layout): string {
         : '- Fabricate or select the metal ear retention hardware before printing. The SCAD body includes pilot bores only.',
     ] : ['- The integral outer brackets use the receiver hardware and rack screws.']),
     ...(p.right ? [`- Two M3 centre through bolts (at least ${minimumLockLength} mm under head at the assumed washer/nut stack), four washers and two metal locking nuts. Check service clearance at the rear tail.`] : []),
+    ...(rearPanel && rearCarrier ? [`- Two M3 panel attachment screws, washers and nuts. Allow at least ${Math.ceil(rearPanel.size[1]+Number(rearCarrier.args[2])+5)} mm under head for the plate, carrier and an initial washer/nut stack. Verify with the selected hardware.`,
+      '- Secure the BNC bulkheads with their own panel nuts before fastening the plate to the carrier. Keep the inboard plugs and both tool paths accessible.'] : []),
     ...(bncCount ? [`- ${bncCount} 50 ohm BNC bulkhead connectors. Confirm flats, nut wrench access, maximum panel thickness and cable projections against the datasheet.`] : []),
     ...(channelCount ? [`- ${channelCount} RG316 cables in the selected channels. Choose cable and connector lengths after checking routes and bend radii.`] : []),
     '',

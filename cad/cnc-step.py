@@ -37,11 +37,12 @@ def channel(length, z, width, depth):
     return tool.intersect(box(depth + E, length + 2 * E, 2 * width, -E, -E, z - width))
 
 
-def cut_bnc(shape, x, y, z, diameter, flat, length):
+def cut_bnc(shape, x, y, z, diameter, flat, length, double_flat=False):
     tool = bore(diameter, length, x, y, z, Y)
     if flat > 0:
-        tool = tool.intersect(box(diameter + flat, length + 2 * E, diameter * 2,
-                                  x - diameter, y - E, z - diameter))
+        left = x - (flat if double_flat else diameter)
+        tool = tool.intersect(box(x + flat - left, length + 2 * E, diameter * 2,
+                                  left, y - E, z - diameter))
     return shape.cut(tool)
 
 
@@ -110,6 +111,8 @@ def rear(p, _):
         shape = shape.fuse(box(wing, run + E, zhigh - zlow, x, 0, zlow))
     for z in p["lock_z"]:
         shape = shape.cut(bore(p["lock_diameter"], w + 2 * E, -E, p["lock_y"], z, X))
+    for z in p.get("panel_bolt_z", []):
+        shape = shape.cut(bore(p["lock_diameter"], t + 2 * E, w / 2, run - E, z, Y))
     for x in p["port_x"]:
         shape = cut_bnc(shape, x, run - E, h / 2, p["bnc_diameter"], p["bnc_flat"], t + 2 * E)
     if p["strain_relief"]:
@@ -121,7 +124,23 @@ def rear(p, _):
     return shape
 
 
-BUILD = {"rf_adapter": adapter, "rf_ear": ear, "rf_rear": rear}
+def bnc_panel(p, _):
+    w, h, t = p["width"], p["height"], p["thickness"]
+    shape = box(w, t, h)
+    for z in p["bolt_z"]:
+        shape = shape.cut(bore(p["bolt_diameter"], t+2*E, w/2, -E, z, Y))
+    for x in p["port_x"]:
+        shape = cut_bnc(shape, x, -E, h/2, p["bnc_diameter"], p["bnc_flat"], t+2*E, p["double_flat"])
+    if p["strain_relief"]:
+        for x in [w/2-7, w/2+7]:
+            for z in [4, h-4]:
+                for dx in [-1.5, 1.5]:
+                    shape = shape.cut(bore(2.8, t+2*E, x+dx, -E, z, Y))
+                shape = shape.cut(box(3, t+2*E, 2.8, x-1.5, -E, z-1.4))
+    return shape
+
+
+BUILD = {"rf_adapter": adapter, "rf_ear": ear, "rf_rear": rear, "rf_bnc_panel": bnc_panel}
 
 
 def build_part(part):

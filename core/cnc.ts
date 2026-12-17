@@ -62,6 +62,7 @@ export function cncReviewFiles(p: Project, library: string, stepScript: string, 
       ? `Reused external ear. Two front blind ${part.taps.designation} thread callouts. STEP shows Ø${part.taps.drillDiameter} × ${part.taps.modelDepth} pilot only.`
       : part.integralEar ? 'One solid with rack and chassis clearance holes. Confirm the inside corner radius and screw access.'
       : part.parameters.role === 2 ? 'Blind dovetail undercut. Confirm tool entry, end relief and approach with the shop.'
+      : part.module === 'rf_bnc_panel' ? 'Flat bolt-on bulkhead plate. Use the connector’s own nut and verify both-face tool clearance.'
       : part.module === 'rf_rear' ? 'Check tool reach and inside wing radii. Consider a fabricated bracket if required.'
       : 'Check mounting hole locations, finish and edge treatment.'} |`), '',
     '## Differences from the plastic proof', '',

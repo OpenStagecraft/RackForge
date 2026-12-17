@@ -7,6 +7,7 @@
 // UNVERIFIED: Bench fixture: Synthetic holes for automated CAD checks. No relationship to any receiver.
 // UNVERIFIED: Bench fixture: Synthetic holes for automated CAD checks. No relationship to any receiver.
 // WARNING: Left outer adapter: keeping solid material around the unmeasured drill area, the joint or cable paths.
+// UNVERIFIED: Verify the selected 50-ohm BNC jack-to-jack bulkhead cutout, flats, thread length and nut tool against its drawing. Mount the bulkheads on the removable plate before installing the carrier.
 // UNVERIFIED: This project contains a synthetic test fixture.
 // RackForge modular geometry. All dimensions in mm.
 // Local adapter: +X away from chassis, +Y aft, +Z up.
@@ -119,10 +120,12 @@ module rf_adapter(w,d,h,role,fit,rail_end,lock_y,lock_z,lock_d,spec,holes,channe
     }
 }
 
-module rf_bnc_cut(x,y,z,d,flat,length) {
+module rf_bnc_cut(x,y,z,d,flat,length,double_flat=false) {
     intersection() {
         rf_y_bore(x,y,z,d,length);
-        if (flat > 0)
+        if (flat > 0 && double_flat)
+            translate([x-flat,y-rf_e,z-d]) cube([2*flat,length+2*rf_e,2*d]);
+        else if (flat > 0)
             translate([x-d,y-rf_e,z-d]) cube([d+flat,length+2*rf_e,2*d]);
         else
             translate([x-d,y-rf_e,z-d]) cube([2*d,length+2*rf_e,2*d]);
@@ -148,7 +151,7 @@ module rf_ear(w,h,t,setback,adapter_w,boss_x,ear_z,ear_d,head_d,head_depth,
     }
 }
 
-module rf_rear(w,h,t,run,centre,wing,wing_z,lock_y,lock_z,lock_d,port_x,bnc_d,bnc_flat,strain_relief) {
+module rf_rear(w,h,t,run,centre,wing,wing_z,lock_y,lock_z,lock_d,port_x,bnc_d,bnc_flat,strain_relief,panel_bolt_z=[]) {
     difference() {
         union() {
             translate([0,run,0]) cube([w,t,h]);
@@ -156,11 +159,23 @@ module rf_rear(w,h,t,run,centre,wing,wing_z,lock_y,lock_z,lock_d,port_x,bnc_d,bn
                 translate([x,0,wing_z[0]]) cube([wing,run+rf_e,wing_z[1]-wing_z[0]]);
         }
         for (z=lock_z) rf_x_bore(-rf_e,lock_y,z,lock_d,w+2*rf_e);
+        for (z=panel_bolt_z) rf_y_bore(w/2,run-rf_e,z,lock_d,t+2*rf_e);
         for (x=port_x)
             rf_bnc_cut(x,run-rf_e,h/2,bnc_d,bnc_flat,t+2*rf_e);
         if (strain_relief)
             for (x=[w/2-7,w/2+7], z=[4,h-4])
                 hull() for (dx=[-1.5,1.5]) rf_y_bore(x+dx,run-rf_e,z,2.8,t+2*rf_e);
+    }
+}
+
+module rf_bnc_panel(w,h,t,bolt_z,bolt_d,port_x,bnc_d,bnc_flat,double_flat,strain_relief) {
+    difference() {
+        cube([w,t,h]);
+        for (z=bolt_z) rf_y_bore(w/2,-rf_e,z,bolt_d,t+2*rf_e);
+        for (x=port_x) rf_bnc_cut(x,-rf_e,h/2,bnc_d,bnc_flat,t+2*rf_e,double_flat);
+        if (strain_relief)
+            for (x=[w/2-7,w/2+7], z=[4,h-4])
+                hull() for (dx=[-1.5,1.5]) rf_y_bore(x+dx,-rf_e,z,2.8,t+2*rf_e);
     }
 }
 
@@ -178,13 +193,13 @@ module rf_coupon(role,fit,w,h,d,lock_d,spec) {
 
 // Assembly reference geometry.
 module rf_cable(d,diameter) { rf_y_bore(0,0,0,diameter,d); }
-module rf_bulkhead(body, opening, flat, panel_t, before, after, handedness=1) {
+module rf_bulkhead(body, opening, flat, panel_t, before, after, handedness=1, double_flat=false) {
     // Simplified nut and connector body sit outside the panel. Only the
     // narrower threaded shank occupies the cutout.
     rf_y_bore(0,0,0,body,before);
     rf_y_bore(0,before+panel_t,0,body,after);
     scale([handedness,1,1])
-        rf_bnc_cut(0,before-rf_e,0,opening-0.15,max(0,flat-0.075),panel_t+2*rf_e);
+        rf_bnc_cut(0,before-rf_e,0,opening-0.15,max(0,flat-0.075),panel_t+2*rf_e,double_flat);
 }
 module rf_bolt(span,d) {
     rf_x_bore(-2,0,0,d,span+5);
@@ -228,13 +243,15 @@ color([0.2, 0.65, 0.77]) translate([207.35, 0, 0]) rf_ear(33.95, 43.66, 6, 6, 10
 color([0.68, 0.73, 0.78]) translate([-13.55, 183, 13.1]) rf_bolt(20.1, 3);
 // Centre M3 through bolt
 color([0.68, 0.73, 0.78]) translate([-13.55, 183, 25.1]) rf_bolt(20.1, 3);
-// Rear antenna and joining bracket
-color([0.2, 0.65, 0.77]) translate([-58.95, 178, 0.1]) rf_rear(110.9, 38, 4, 47, 13.7, 3.2, [9.7, 28.3], 5, [13, 25], 3.4, [10.6, 34.8, 76.1, 100.3], 13, 0, true);
+// Compact rear plate carrier
+color([0.2, 0.65, 0.77]) translate([-15.15, 178, 9.8]) rf_rear(23.3, 18.6, 4, 47, 13.7, 3.2, [0, 18.6], 5, [3.3, 15.3], 3.4, [], 13, 0, false, [3.3, 15.3]);
+// Removable rear BNC mounting plate
+color([0.2, 0.65, 0.77]) translate([-66.55, 229, 8.5]) rf_bnc_panel(126.1, 21.2, 2.5, [4.6, 16.6], 3.4, [10.6, 37.8, 88.3, 115.5], 13, 0, false, true);
 // Rear BNC bulkhead envelope
-color([0.68, 0.73, 0.78]) translate([-48.35, 219, 19.1]) rf_bulkhead(18, 13, 0, 4, 6, 10);
+color([0.68, 0.73, 0.78]) translate([-55.95, 209, 19.1]) rf_bulkhead(18, 13, 0, 2.5, 20, 20, 1, false);
 // Rear BNC bulkhead envelope
-color([0.68, 0.73, 0.78]) translate([-24.15, 219, 19.1]) rf_bulkhead(18, 13, 0, 4, 6, 10);
+color([0.68, 0.73, 0.78]) translate([-28.75, 209, 19.1]) rf_bulkhead(18, 13, 0, 2.5, 20, 20, 1, false);
 // Rear BNC bulkhead envelope
-color([0.68, 0.73, 0.78]) translate([17.15, 219, 19.1]) rf_bulkhead(18, 13, 0, 4, 6, 10);
+color([0.68, 0.73, 0.78]) translate([21.75, 209, 19.1]) rf_bulkhead(18, 13, 0, 2.5, 20, 20, 1, false);
 // Rear BNC bulkhead envelope
-color([0.68, 0.73, 0.78]) translate([41.35, 219, 19.1]) rf_bulkhead(18, 13, 0, 4, 6, 10);
+color([0.68, 0.73, 0.78]) translate([48.95, 209, 19.1]) rf_bulkhead(18, 13, 0, 2.5, 20, 20, 1, false);

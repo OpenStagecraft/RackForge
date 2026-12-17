@@ -11,7 +11,7 @@ import { library } from './fixture.mjs'
 const cadPackage = p => cncReviewFiles(p,library,'','')
 const manifest = p => JSON.parse(cadPackage(p)['cnc-manifest.json'])
 const withTargets = (id,left,right) => ({...createPreset(id),antennaTargets:{left,right}})
-const projected = (layout,part) => layout.parts.filter(entry=>entry.id.startsWith(part))
+const projected = (layout,part) => layout.parts.filter(entry=>entry.id.startsWith(part) && entry.id!=='rear-bnc-panel')
 
 test('every preset is a CNC layout with the intended width allowance and solid count', () => {
   const expected = {

@@ -82,9 +82,14 @@ test('plain and 4-port rear brackets, front of ear fit and unsuitable panel thic
   assert.match(projectFiles(p,library)['rear-bracket.scad'],/port_x = \[\]/)
   p.rear.ports = 4
   p.rear.strainRelief = true
-  assert.match(projectFiles(p,library)['rear-bracket.scad'],/port_x = \[[\d.]+, [\d.]+, [\d.]+, [\d.]+\]/)
+  const files = projectFiles(p,library)
+  assert.match(files['rear-bracket.scad'],/port_x = \[\]/)
+  assert.match(files['rear-bnc-panel.scad'],/port_x = \[[\d.]+, [\d.]+, [\d.]+, [\d.]+\]/)
+  assert.match(files['rear-bnc-panel.scad'],/thickness = 2.5/)
   p.rear.thickness = 6
-  assert.ok(check(p,'rear-bnc'))
+  assert.ok(plan(p).canExport)
+  p.rear.panelThickness = 6
+  assert.ok(check(p,'rear-panel'))
   const single = defaultProject(shure,null)
   single.rightEar.frontBnc = true
   single.rightEar.thickness = 4
@@ -144,16 +149,34 @@ test('every rear BNC barrel clears the wing faces and rear panel edges', () => {
     const layout = plan(p)
     assert.ok(layout.canExport)
     const bracket = layout.parts.find(part=>part.id==='rear-bracket')
-    const halfWidth = bracket.size[0]/2
-    const wingWidth = bracket.args[5]
-    const centred = bracket.origin[0]+halfWidth
-    const portsInPreview = layout.parts.filter(part=>part.id.startsWith('rear-bnc-'))
+    const panel = layout.parts.find(part=>part.id==='rear-bnc-panel')
+    const halfWidth = panel.size[0]/2
+    const centred = panel.origin[0]+halfWidth
+    assert.ok(bracket.size[0]<panel.size[0])
+    assert.deepEqual(bracket.args[14].map(z=>z+bracket.origin[2]).map(n=>+n.toFixed(4)),
+      panel.args[3].map(z=>z+panel.origin[2]).map(n=>+n.toFixed(4)))
+    const portsInPreview = layout.parts.filter(part=>part.module==='rf_bulkhead')
     assert.equal(portsInPreview.length,ports)
     for (const port of portsInPreview) {
       const x = Math.abs(port.origin[0]-centred)
-      const radius = p.bnc.bodyDiameter/2
-      assert.ok(x - radius >= p.centreWidth/2 + wingWidth)
-      assert.ok(x + radius <= halfWidth)
+      assert.ok(x - 12 >= bracket.size[0]/2)
+      assert.ok(x + p.bnc.bodyDiameter/2 <= halfWidth)
     }
   }
+})
+
+test('rear BNC plate exports keyed openings and validates plug depth independently of carrier thickness', () => {
+  const p = rfFixture()
+  p.bnc.diameter = 12.83
+  p.bnc.flat = 6.005
+  p.bnc.rearDoubleFlat = true
+  p.bnc.maxPanel = 4.83
+  p.rear.thickness = 6
+  const plate = plan(p).parts.find(part=>part.id==='rear-bnc-panel')
+  assert.equal(plate.args[8],true)
+  assert.equal(plate.size[1],2.5)
+  assert.ok(plan(p).canExport)
+  p.bnc.rearPlugDepth = 90
+  assert.ok(check(p,'rear-plug'))
+  assert.ok(check(p,'rear-depth'))
 })

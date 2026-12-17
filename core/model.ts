@@ -67,9 +67,9 @@ export type Project = {
   offsetX: number
   adapters: Record<AdapterId, AdapterOptions>
   channel: { width: number; depth: number; diameter: number; bendRadius: number }
-  bnc: { diameter: number; flat: number | null; bodyDiameter: number; maxPanel: number }
+  bnc: { diameter: number; flat: number | null; bodyDiameter: number; maxPanel: number; rearToolDiameter?: number; rearPlugDepth?: number; rearDoubleFlat?: boolean }
   frontCentre: boolean
-  rear: { enabled: boolean; ports: 0 | 1 | 2 | 3 | 4; setback: number; thickness: number; strainRelief: boolean }
+  rear: { enabled: boolean; ports: 0 | 1 | 2 | 3 | 4; setback: number; thickness: number; strainRelief: boolean; panelThickness?: number }
   print: { material: 'PETG' | 'ASA' | 'nylon'; nozzle: number; wall: number }
   experimental: boolean
 }

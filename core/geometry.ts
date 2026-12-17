@@ -152,7 +152,7 @@ function planGeometry(p: Project): Layout {
   const flat = bnc.flat ?? 0
   const cutoutRadius = bnc.diameter / 2
   const bodyR = bnc.bodyDiameter / 2
-  if (bnc.bodyDiameter < bnc.diameter || (flat && (flat >= cutoutRadius || flat < cutoutRadius / 2))) {
+  if (bnc.bodyDiameter < bnc.diameter || (bnc.rearDoubleFlat && !flat) || (flat && (flat >= cutoutRadius || flat < cutoutRadius / 2))) {
     error('bnc-spec', 'BNC body clearance must cover the opening. The optional flat is the radial distance from the center to the cut edge.')
   }
   function device(profile: Profile, x: number, id: string) {
@@ -370,54 +370,82 @@ function planGeometry(p: Project): Layout {
     const {ports, setback, thickness, strainRelief} = p.rear
     const rearY = maxDepth + setback
     const wing = Math.max(3,wall * 2)
-    const portPitch = bnc.bodyDiameter + 2 * wall + 3
-    const firstPort = p.centreWidth / 2 + wing + bodyR + wall
-    const offsets = Array.from({length:ports},(_,i) => (i % 2 === 0 ? 1 : -1) * (firstPort + Math.floor(i / 2) * portPitch))
-      .sort((a,b) => a-b)
-    const halfWidth = Math.max(p.centreWidth / 2 + wing + wall + 4, strainRelief ? 15 : 0,
-      ...offsets.map(offset => Math.abs(offset) + bodyR + wall))
-    const rearWidth = 2 * halfWidth
-    const portX = offsets.map(offset => halfWidth + offset)
-    const rearX = x2 + p.centreWidth / 2 - halfWidth
+    const panelT = ports ? p.rear.panelThickness ?? 2.5 : 0
+    const plugDepth = bnc.rearPlugDepth ?? 20
+    const toolR = Math.max(bodyR,(bnc.rearToolDiameter ?? 24)/2)
+    const carrierHalf = p.centreWidth / 2 + wing + (ports ? wall : wall + 4)
+    const bracketHalf = !ports && strainRelief ? Math.max(15,carrierHalf) : carrierHalf
+    const plateHalfH = Math.max(bodyR+wall,joint.lockOffset+joint.lockDiameter/2+wall+1)
+    const plateZ = h/2 - plateHalfH
+    const panelBoltZ = lockZ.map(z=>z-plateZ)
+    const portPitch = 2 * toolR + 2 * wall
+    const firstPort = bracketHalf + toolR + wall
+    const offsets = Array.from({length:ports},(_,i) => (i % 2 === 0 ? 1 : -1) * (firstPort + Math.floor(i/2)*portPitch))
+      .sort((a,b)=>a-b)
+    const plateHalfW = Math.max(bracketHalf,...offsets.map(offset=>Math.abs(offset)+bodyR+wall))
+    const portX = offsets.map(offset=>plateHalfW+offset)
+    const centreX = x2 + p.centreWidth/2
+    const rearX = centreX - (ports ? plateHalfW : bracketHalf)
+    const rearWidth = 2 * (ports ? plateHalfW : bracketHalf)
+    const bracketStart = lockY - 5
+    const plateY = rearY + thickness
+    const bracketZ = ports ? rearWingZ[0] : 0
+    const bracketHeight = ports ? rearWingZ[1]-bracketZ : h
     if (!right) error('rear-single', 'The rear bracket needs both centre adapters.')
-    if (setback < joint.rearPad + wall * 2 || thickness < wall ||
-        (ports > 0 && (thickness > bnc.maxPanel || h / 2 < bodyR + wall + (strainRelief ? 1 : 0)))) {
-      error('rear-bnc', 'Rear bracket lacks space for the locking tail, bulkhead body or panel thickness.')
+    if (setback < joint.rearPad + wall * 2 || thickness < wall) {
+      error('rear-bnc', 'The rear carrier lacks support material or space behind the locking tail.')
     }
-    if (strainRelief && ports > 0 && h / 2 - 5.4 < cutoutRadius + wall) {
-      error('rear-strap-clearance', 'The strap slots leave too little material around the BNC cutouts.')
+    if (ports && (panelT < wall || panelT > bnc.maxPanel || z0 + plateZ < 0 ||
+        z0 + plateZ + 2*plateHalfH > rack.unitHeight ||
+        z0 + h/2-toolR < 0 || z0+h/2+toolR > rack.unitHeight)) {
+      error('rear-panel', 'The bolt-on BNC plate needs enough material and wrench space. Check its thickness against the connector’s maximum panel thickness and rack height.')
     }
-    if (rearX < -rack.usableWidth / 2 || rearX + rearWidth > rack.usableWidth / 2) error('rear-width', 'Rear bracket exceeds the chassis envelope.')
-    const reach = ports > 0 ? 16 + channel.bendRadius : 0
-    if (rack.depth !== null && y0 + rearY + thickness + reach > rack.depth) error('rear-depth', 'Rear bracket, connector and cable allowance exceed rack depth.')
-    if (ports > 0 && setback < 12 + channel.bendRadius) warn('rear-bend', 'Check BNC plug projection and cable bend radius. A larger rear setback may be needed.')
+    if (ports && p.centreWidth < 8) error('rear-panel-fastener', 'The centre opening must clear an 8 mm tool envelope for the plate attachment nuts.')
+    if (ports && plateY - plugDepth < maxDepth) error('rear-plug', 'Increase the setback to clear the inboard BNC plugs behind the receivers.')
+    if (rearX < -rack.usableWidth / 2 || rearX + rearWidth > rack.usableWidth / 2 ||
+        offsets.some(offset=>Math.abs(centreX+offset)+toolR > rack.usableWidth/2)) error('rear-width', 'The rear plate or carrier exceeds the chassis envelope.')
+    const reach = ports ? plugDepth+channel.bendRadius : 0
+    if (rack.depth !== null && y0 + plateY + panelT + reach > rack.depth) error('rear-depth', 'Rear carrier, plate, connector and cable allowance exceed rack depth.')
+    if (ports && setback < plugDepth + channel.bendRadius) warn('rear-bend', 'Check the inboard BNC plugs and cable bends against the actual setback.')
     if (centreHasChannels && setback - joint.rearPad < channel.bendRadius + channel.diameter) {
       error('cable-rear-bend', 'Increase rear setback to leave the configured bend radius and cable diameter behind the centre adapter outlets.')
     }
-    const bracketStart = lockY - 5
-    const receiverOffsets = [[left, x1], [right, x3]] as const
+    const receiverOffsets = [[left,x1],[right,x3]] as const
     for (const [profile,x] of receiverOffsets) {
       if (!profile) continue
       if (!profile.connectors || !profile.vents) uncertain('rear-clearance', `${profile.model}: map rear connectors, ventilation and installed plugs before using a rear bracket.`)
-      for (const zone of [...profile.connectors ?? [], ...profile.vents ?? []].filter(zone => zone.face === 'rear')) {
-        const zoneY = profile.chassis.depth
+      for (const zone of [...profile.connectors ?? [], ...profile.vents ?? []].filter(zone=>zone.face==='rear')) {
+        const zoneEnd = profile.chassis.depth+zone.projection
         const zoneX = x + zone.u
-        const reach = zone.projection + (ports > 0 ? 12 : 0)
-        const atPanel = zone.z < h && overlaps(zoneX,zone.width,rearX,rearWidth) && zoneY + reach > rearY
-        const atWing = overlaps(zone.z,zone.height,rearWingZ[0],rearWingZ[1]-rearWingZ[0]) &&
-          (overlaps(zoneX,zone.width,x2 - wing,wing) ||
-          overlaps(zoneX,zone.width,x2 + p.centreWidth,wing)) && zoneY + reach > bracketStart
-        if (atPanel || atWing) error('rear-keepout', `${profile.model} rear keepout intersects the bracket or bulkhead allowance.`)
+        const atPlate = ports && zoneEnd > plateY && overlaps(zoneX,zone.width,rearX,rearWidth) &&
+          overlaps(zone.z,zone.height,plateZ,2*plateHalfH)
+        const atPort = ports && zoneEnd > plateY-plugDepth && offsets.some(offset=>
+          overlaps(zoneX,zone.width,centreX+offset-bodyR,2*bodyR) && overlaps(zone.z,zone.height,h/2-bodyR,2*bodyR))
+        const atBridge = zoneEnd > rearY && overlaps(zoneX,zone.width,centreX-bracketHalf,2*bracketHalf) &&
+          overlaps(zone.z,zone.height,bracketZ,bracketHeight)
+        const atWing = zoneEnd > bracketStart && overlaps(zone.z,zone.height,rearWingZ[0],rearWingZ[1]-rearWingZ[0]) &&
+          (overlaps(zoneX,zone.width,x2-wing,wing) || overlaps(zoneX,zone.width,x2+p.centreWidth,wing))
+        if (atPlate || atPort || atBridge || atWing) error('rear-keepout', `${profile.model} rear keepout intersects the carrier, plate or BNC plug allowance.`)
       }
     }
-    parts.push({id: 'rear-bracket', name: ports ? 'Rear antenna and joining bracket' : 'Rear joining bracket', kind: 'printed',
-      module: 'rf_rear', args: [rearWidth,h,thickness,rearY-bracketStart,p.centreWidth,wing,rearWingZ,lockY-bracketStart,
-        lockZ,joint.lockDiameter,portX,bnc.diameter,flat,strainRelief],
-      origin: [rearX,y0+bracketStart,z0], size: [rearWidth,rearY-bracketStart+thickness,h], export: true})
-    for (let i = 0; i < ports; i++) {
-      parts.push({id: `rear-bnc-${i+1}`, name: 'Rear BNC bulkhead envelope', kind: 'metal', module: 'rf_bulkhead',
-        args: [bnc.bodyDiameter,bnc.diameter,flat,thickness,6,10], origin: [rearX + portX[i],y0+rearY-6,z0+h/2],
-        size: [bnc.bodyDiameter,thickness+16,bnc.bodyDiameter]})
+    parts.push({id:'rear-bracket',name:ports ? 'Compact rear plate carrier' : 'Rear joining bracket',kind:'printed',
+      module:'rf_rear',args:[2*bracketHalf,bracketHeight,thickness,rearY-bracketStart,p.centreWidth,wing,
+        rearWingZ.map(z=>z-bracketZ),lockY-bracketStart,lockZ.map(z=>z-bracketZ),joint.lockDiameter,
+        [],bnc.diameter,flat,!ports && strainRelief,ports ? lockZ.map(z=>z-bracketZ) : []],
+      origin:[centreX-bracketHalf,y0+bracketStart,z0+bracketZ],
+      size:[2*bracketHalf,rearY-bracketStart+thickness,bracketHeight],export:true})
+    if (ports) {
+      uncertain('rear-panel-hardware', 'Verify the selected 50-ohm BNC jack-to-jack bulkhead cutout, flats, thread length and nut tool against its drawing. Mount the bulkheads on the removable plate before installing the carrier.')
+      parts.push({id:'rear-bnc-panel',name:'Removable rear BNC mounting plate',kind:'printed',
+        module:'rf_bnc_panel',args:[rearWidth,2*plateHalfH,panelT,panelBoltZ,joint.lockDiameter,portX,bnc.diameter,flat,
+          bnc.rearDoubleFlat ?? false,strainRelief],
+        origin:[rearX,y0+plateY,z0+plateZ],size:[rearWidth,panelT,2*plateHalfH],export:true})
+    }
+    for (let i=0;i<ports;i++) {
+      parts.push({id:`rear-bnc-${i+1}`,name:'Rear BNC bulkhead envelope',kind:'metal',module:'rf_bulkhead',
+        args:[bnc.bodyDiameter,bnc.diameter,flat,panelT,plugDepth,plugDepth,1,bnc.rearDoubleFlat ?? false],
+        origin:[centreX+offsets[i],y0+plateY-plugDepth,z0+h/2],
+        size:[bnc.bodyDiameter,panelT+2*plugDepth,bnc.bodyDiameter]})
     }
   }
   if (rack.depth === null) uncertain('rack-depth', 'Measure usable rack depth, connector projection and rear service room.')

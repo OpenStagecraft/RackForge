@@ -799,6 +799,9 @@
           "exclusiveMinimum": 0,
           "maximum": 2000
         },
+        "rearToolDiameter": {"type":"number","exclusiveMinimum":0,"maximum":2000},
+        "rearPlugDepth": {"type":"number","exclusiveMinimum":0,"maximum":2000},
+        "rearDoubleFlat": {"type":"boolean"},
         "maxPanel": {
           "type": "number",
           "exclusiveMinimum": 0,
@@ -841,6 +844,7 @@
           "exclusiveMinimum": 0,
           "maximum": 2000
         },
+        "panelThickness": {"type":"number","exclusiveMinimum":0,"maximum":2000},
         "strainRelief": {
           "type": "boolean"
         }

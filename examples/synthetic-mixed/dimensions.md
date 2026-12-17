@@ -21,6 +21,7 @@ Millimetres throughout. X=0 is rack centre, Y=0 is the front rail plane and Z=0 
 | Right outer adapter | 207.35, 6, 0.1 | 10 × 169 × 38 | Rightward |
 | Left rack ear | -207.35, 0, 0 | 33.95 × 6 × 43.66 | Leftward |
 | Right rack ear | 207.35, 0, 0 | 33.95 × 6 × 43.66 | Rightward |
-| Rear antenna and joining bracket | -58.95, 178, 0.1 | 110.9 × 51 × 38 | Rightward |
+| Compact rear plate carrier | -15.15, 178, 9.8 | 23.3 × 51 × 18.6 | Rightward |
+| Removable rear BNC mounting plate | -66.55, 229, 8.5 | 126.1 × 2.5 × 21.2 | Rightward |
 
 Open the assembly SCAD to inspect shape details. Use component parameters for machining and check actual printer and fastener dimensions.

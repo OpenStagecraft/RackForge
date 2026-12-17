@@ -15,7 +15,7 @@ function explodedOffset(part: Part, hasRightReceiver: boolean): Vec {
   else if (['outerLeft','ear-left','front-bnc-0'].includes(group)) x = -outerShift
   else if (['outerRight','ear-right','blanking-panel','front-bnc-1'].includes(group)) x = outerShift
 
-  const y = part.module === 'rf_rear' || part.id.startsWith('rear-bnc-') ? 22
+  const y = part.id.startsWith('rear-bnc-') ? 52 : part.module === 'rf_rear' ? 22
     : part.module === 'rf_ear' || part.id.startsWith('front-bnc-') ? -18 : 0
   const z = part.kind === 'device' ? 0 : part.kind === 'metal' ? 25 : 12
   return [x,y,z]
