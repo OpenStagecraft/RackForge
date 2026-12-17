@@ -106,14 +106,14 @@
     }
   },
   "rack": {
-    "panelWidth": 500,
-    "railSpacing": 482,
     "unitHeight": 44.45,
     "panelHeight": 43.66,
-    "usableWidth": 470,
-    "depth": 350,
     "railHoleSpacing": 31.75,
     "railHoleDiameter": 7.2,
+    "panelWidth": 500,
+    "railSpacing": 482,
+    "usableWidth": 470,
+    "depth": 350,
     "installX": 1,
     "installZ": 0.2,
     "purpose": "bench"

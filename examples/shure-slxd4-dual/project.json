@@ -106,14 +106,14 @@
     }
   },
   "rack": {
-    "panelWidth": 482.6,
-    "railSpacing": 465.1,
     "unitHeight": 44.45,
     "panelHeight": 43.66,
-    "usableWidth": 449,
-    "depth": null,
     "railHoleSpacing": 31.75,
     "railHoleDiameter": 7.2,
+    "panelWidth": 482.6,
+    "railSpacing": 465.1,
+    "usableWidth": 449,
+    "depth": null,
     "installX": 1,
     "installZ": 0.2
   },

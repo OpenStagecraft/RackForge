@@ -3,7 +3,7 @@ import test from 'node:test'
 import { benchFit, fitReceiverGeometry, selectReceiver, suggestBenchFit } from '../core/fit.ts'
 import { minimumAdapterWidths, plan } from '../core/geometry.ts'
 import { readProject } from '../core/io.ts'
-import { defaultProject } from '../core/model.ts'
+import { defaultProject, rackEnvelope, rackSizeOf } from '../core/model.ts'
 import { profile, synthetic } from './fixture.mjs'
 
 const shure = profile('shure-slxd4')
@@ -58,4 +58,17 @@ test('receiver changes use the new profile and clear stale mounting and cable da
 test('bench fit does not offer a height-incompatible receiver as a width fix', () => {
   const p = defaultProject(synthetic(230,50),synthetic(230))
   assert.equal(suggestBenchFit(p),null)
+})
+
+test('rack size presets default to 19-inch and recalculate fit for compact racks', () => {
+  const dual = defaultProject(shure,shure)
+  assert.equal(rackSizeOf(dual.rack),'19-inch')
+  const compact = rackEnvelope('10-inch')
+  assert.equal(rackSizeOf(compact),'10-inch')
+  assert.equal(compact.panelWidth,254)
+  assert.equal(plan({...dual,rack:compact}).canExport,false)
+  assert.ok(plan({...dual,right:null,rack:compact}).canExport)
+  assert.equal(rackSizeOf({...compact,depth:250}),'10-inch')
+  assert.equal(rackSizeOf({...compact,usableWidth:215}),'custom')
+  assert.equal(rackSizeOf(benchFit(dual).rack),'custom')
 })

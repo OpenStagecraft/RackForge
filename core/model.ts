@@ -71,6 +71,27 @@ export type Project = {
   print: { material: 'PETG' | 'ASA' | 'nylon'; nozzle: number; wall: number }
   experimental: boolean
 }
+
+const oneUnit = {unitHeight: 44.45, panelHeight: 43.66, railHoleSpacing: 31.75, railHoleDiameter: 7.2}
+export const rackSizes = ['19-inch','10-inch'] as const
+export type RackSize = typeof rackSizes[number]
+const rackDimensions = {
+  '19-inch': {...oneUnit,panelWidth: 482.6,railSpacing: 465.1,usableWidth: 449},
+  '10-inch': {...oneUnit,panelWidth: 254,railSpacing: 236.5,usableWidth: 220},
+}
+
+export function rackEnvelope(size: RackSize): Project['rack'] {
+  return {...rackDimensions[size],depth: null,installX: 1,installZ: 0.2}
+}
+
+export function rackSizeOf(rack: Project['rack']): RackSize | 'custom' {
+  if (rack.purpose === 'bench') return 'custom'
+  return rackSizes.find(size => {
+    const dimensions = rackDimensions[size]
+    return (Object.keys(dimensions) as (keyof typeof dimensions)[]).every(key => rack[key] === dimensions[key])
+  }) ?? 'custom'
+}
+
 export function threadHardware(thread: Hardware['thread']): Hardware {
   const size = Number(thread.slice(1))
   const [clearance, nutAF, nutDepth, headDiameter, insertDiameter, insertDepth] = {
@@ -86,8 +107,7 @@ export function defaultProject(left: Profile, right: Profile | null): Project {
   const adapter = (): AdapterOptions => ({mode: 'blank', holes: [], channels: [], reinforced: false})
   return {
     schemaVersion: 1, interfaceVersion: INTERFACE, left, right,
-    rack: {panelWidth: 482.6, railSpacing: 465.1, unitHeight: 44.45, panelHeight: 43.66,
-      usableWidth: 449, depth: null, railHoleSpacing: 31.75, railHoleDiameter: 7.2, installX: 1, installZ: 0.2},
+    rack: rackEnvelope('19-inch'),
     leftOuter: 10, rightOuter: 10, centreWidth: 13.7, tolerance: 0.3, leftEar: ear(), rightEar: ear(),
     frontSetback: 6, hardware: threadHardware('M3'), adapterHeight: 38, offsetX: 0,
     adapters: {outerLeft: adapter(), innerLeft: adapter(), innerRight: adapter(), outerRight: adapter()},

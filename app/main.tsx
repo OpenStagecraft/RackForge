@@ -1,8 +1,8 @@
 import { useMemo, useState } from 'react'
 import type { ChangeEvent, ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { adapterIds, customProfile, defaultProject, GENERATOR, threadHardware } from '../core/model.ts'
-import type { AdapterId, Hole, Profile, Project } from '../core/model.ts'
+import { adapterIds, customProfile, defaultProject, GENERATOR, rackEnvelope, rackSizeOf, threadHardware } from '../core/model.ts'
+import type { AdapterId, Hole, Profile, Project, RackSize } from '../core/model.ts'
 import { projectProblem, readProfile, readProject } from '../core/io.ts'
 import { plan } from '../core/geometry.ts'
 import { benchFit, fitReceiverGeometry, selectReceiver, suggestBenchFit } from '../core/fit.ts'
@@ -53,6 +53,8 @@ function App() {
   const [coupon,setCoupon] = useState('coupon-0.35-male.scad')
   const [preset,setPreset] = useState('shure')
   const [autoFit,setAutoFit] = useState(true)
+  const [customRack,setCustomRack] = useState(false)
+  const rackSize = customRack ? 'custom' : rackSizeOf(p.rack)
   const benchSuggestion = useMemo(()=>suggestBenchFit(p),[p])
   const problem = useMemo(()=>projectProblem(p),[p])
   const layout = useMemo(()=>plan(p),[p])
@@ -75,7 +77,17 @@ function App() {
       : defaultProject(samson,value==='mixed' ? shure : samson)
     if (value === 'samson') Object.assign(next,{leftOuter:5,rightOuter:5,centreWidth:9})
     setAutoFit(true)
+    setCustomRack(false)
     setProject(value === 'bench' ? benchFit(next) : next)
+  }
+  function chooseRackSize(value: RackSize | 'custom') {
+    setCustomRack(value === 'custom')
+    if (value === 'custom') return
+    setPreset('customized')
+    setProject(old=>{
+      const next = {...old,rack:rackEnvelope(value)}
+      return autoFit ? fitReceiverGeometry(next) : next
+    })
   }
   function replaceReceiver(side: 'left'|'right', receiver: Profile | null) {
     setPreset('customized')
@@ -97,6 +109,7 @@ function App() {
         setProject(readProject(text))
         setPreset('imported')
         setAutoFit(false)
+        setCustomRack(false)
       } else {
         const result = readProfile(text)
         setLocalProfiles(old=>[...old.filter(pr=>pr.id!==result.id || pr.revision!==result.revision),result])
@@ -212,6 +225,9 @@ function App() {
         }}>Auto fit adapters when receivers change</Toggle>
         <button type="button" onClick={refit}>Fit adapters to current rack</button>
         <Settings title="Rack envelope">
+          <Select label="Rack size" value={rackSize} onChange={v=>chooseRackSize(v as RackSize | 'custom')}
+            options={ [['19-inch','19-inch · 1U'],['10-inch','10-inch compact · 1U'],['custom','Custom']] }/>
+          {rackSize === '10-inch' && <p className="micro">Compact rack dimensions are estimates. Measure the rail spacing and clear width of your rack.</p>}
           <div className="fields">
             {([
               ['panelWidth','Front panel width'],['railSpacing','Rail spacing'],['usableWidth','Usable chassis width'],
