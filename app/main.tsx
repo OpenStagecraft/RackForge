@@ -17,6 +17,7 @@ const samson = profiles.find(p=>p.id==='samson-ur7')!
 const adapters: Record<AdapterId,string> = {outerLeft:'Left outer',innerLeft:'Left centre',innerRight:'Right centre',outerRight:'Right outer'}
 const mm = (n: number) => `${n.toFixed(2).replace(/\.?0+$/,'')} mm`
 const json = (value: unknown) => JSON.stringify(value,null,2)+'\n'
+const customStarter = () => defaultProject(customProfile(),null)
 
 function download(name: string, data: string | Uint8Array, mime='text/plain') {
   const file = typeof data === 'string' ? data : Uint8Array.from(data).buffer
@@ -46,12 +47,12 @@ function Settings({title,children}: {title:string;children:ReactNode}) {
   return <details className="settings"><summary>{title}</summary><div className="settings-content">{children}</div></details>
 }
 function App() {
-  const [p,setProject] = useState(()=>defaultProject(shure,shure))
+  const [p,setProject] = useState(customStarter)
   const [localProfiles,setLocalProfiles] = useState<Profile[]>([])
   const [notice,setNotice] = useState('')
   const [part,setPart] = useState('assembly.scad')
   const [coupon,setCoupon] = useState('coupon-0.35-male.scad')
-  const [preset,setPreset] = useState('shure')
+  const [preset,setPreset] = useState('custom')
   const [autoFit,setAutoFit] = useState(true)
   const [customRack,setCustomRack] = useState(false)
   const rackSize = customRack ? 'custom' : rackSizeOf(p.rack)
@@ -73,8 +74,9 @@ function App() {
   function choosePreset(value: string) {
     setPreset(value)
     setNotice('')
-    const next = value === 'shure' || value === 'single' ? defaultProject(shure,value==='single' ? null : shure)
-      : defaultProject(samson,value==='mixed' ? shure : samson)
+    const next = value === 'custom' ? customStarter()
+      : value === 'shure' || value === 'single' ? defaultProject(shure,value==='single' ? null : shure)
+        : defaultProject(samson,value==='mixed' ? shure : samson)
     if (value === 'samson') Object.assign(next,{leftOuter:5,rightOuter:5,centreWidth:9})
     setAutoFit(true)
     setCustomRack(false)
@@ -83,19 +85,19 @@ function App() {
   function chooseRackSize(value: RackSize | 'custom') {
     setCustomRack(value === 'custom')
     if (value === 'custom') return
-    setPreset('customized')
+    setPreset('custom')
     setProject(old=>{
       const next = {...old,rack:rackEnvelope(value)}
       return autoFit ? fitReceiverGeometry(next) : next
     })
   }
   function replaceReceiver(side: 'left'|'right', receiver: Profile | null) {
-    setPreset('customized')
+    setPreset('custom')
     setProject(old=>side === 'right' ? selectReceiver(old,'right',receiver,autoFit)
       : receiver ? selectReceiver(old,'left',receiver,autoFit) : old)
   }
   function refit() {
-    setPreset('customized')
+    setPreset('custom')
     setProject(fitReceiverGeometry)
   }
   async function importFile(event: ChangeEvent<HTMLInputElement>, target: 'project'|'left'|'right') {
@@ -142,7 +144,7 @@ function App() {
           <div className="fields">
             {(['width','height','depth'] as const).map(k=><Numeric key={k} label={k+' (mm)'} value={current.chassis[k]} onChange={v=>{
               if (v===null) return
-              setPreset('customized')
+              setPreset('custom')
               setProject(old=>{
                 const draft=structuredClone(old)
                 const profile=draft[side]
@@ -215,9 +217,8 @@ function App() {
       <aside className="card configuration">
         <h2>Configuration</h2>
         <Select label="Load preset" value={preset} onChange={choosePreset}
-          options={ [['shure','Dual Shure SLXD4'],['samson','Dual Samson UR7 · 449 mm study'],['bench','Dual Samson UR7 · bench model'],
-            ['mixed','Samson UR7 + Shure SLXD4'],['single','Single Shure + blanking panel'],...(preset==='imported' ? [['imported','Imported project'] as [string,string]] : []),
-            ...(preset==='customized' ? [['customized','Current receiver selection'] as [string,string]] : [])] }/>
+          options={ [['custom','Custom'],['shure','Dual Shure SLXD4'],['samson','Dual Samson UR7 · 449 mm study'],['bench','Dual Samson UR7 · bench model'],
+            ['mixed','Samson UR7 + Shure SLXD4'],['single','Single Shure + blanking panel'],...(preset==='imported' ? [['imported','Imported project'] as [string,string]] : [])] }/>
         {receiver('left')}{receiver('right')}
         <Toggle checked={autoFit} change={v=>{
           setAutoFit(v)
@@ -316,7 +317,7 @@ function App() {
             <p>The selected pair needs more room with the current hardware. The bench layout uses a {mm(benchSuggestion.rack.panelWidth)} front panel and {mm(benchSuggestion.rack.usableWidth)} usable width.</p>
             <button type="button" onClick={()=>{
               setProject(benchSuggestion)
-              setPreset('customized')
+              setPreset('custom')
             }}>Use wider bench layout</button>
           </div>}
           {problem && <p role="alert" className="issue error">{problem}</p>}
