@@ -1,0 +1,29 @@
+# Hardware and assembly notes
+
+RackForge 0.1.1, RF-DT1, PETG, 0.4 mm nozzle.
+
+- Four rack screws and matching washers/cage nuts for your rails.
+- Four M3 ear screws. Check installed ear setback, recess, thread reach and protrusion.
+- Four metal M3 nuts. Check actual across flats and thickness against the pockets.
+- Two M3 centre through bolts (at least 19 mm under head at the assumed washer/nut stack), four washers and two metal locking nuts. Check service clearance at the rear tail.
+
+- Left outer adapter: drillable blank. Confirm receiver thread and maximum safe insertion before selecting screws.
+- Left centre adapter: drillable blank. Confirm receiver thread and maximum safe insertion before selecting screws.
+- Right centre adapter: drillable blank. Confirm receiver thread and maximum safe insertion before selecting screws.
+- Right outer adapter: drillable blank. Confirm receiver thread and maximum safe insertion before selecting screws.
+
+Attach each adapter independently using existing receiver holes. Recess centre screw heads flush.
+Slide the assembled receivers together from the front of the female track. Install both rear through bolts.
+Slide the assembly into the rack with rear support in place. Reverse these steps for service.
+
+Use dense material at mounting pads and joint features. RackForge geometry has no physical fit or load certification.
+
+- **unverified**: SLXD4: Supplied preliminary envelope. Confirm the dimensional convention against the receiver variant.
+- **unverified**: SLXD4: measure front panel overhang and offset.
+- **unverified**: SLXD4: Supplied preliminary envelope. Confirm the dimensional convention against the receiver variant.
+- **unverified**: SLXD4: measure front panel overhang and offset.
+- **unverified**: Left outer adapter is drillable. Locate the existing screws before drilling. Keep clear of the joint, channels and ear hardware.
+- **unverified**: Left centre adapter is drillable. Locate the existing screws before drilling. Keep clear of the joint, channels and ear hardware.
+- **unverified**: Right centre adapter is drillable. Locate the existing screws before drilling. Keep clear of the joint, channels and ear hardware.
+- **unverified**: Right outer adapter is drillable. Locate the existing screws before drilling. Keep clear of the joint, channels and ear hardware.
+- **unverified**: Measure usable rack depth, connector projection and rear service room.

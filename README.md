@@ -1,0 +1,38 @@
+# RackForge
+
+RackForge generates modular OpenSCAD parts for rack mounting wireless receivers. It includes an experimental sliding joint, interchangeable rack ears, drillable adapters, optional RG316 channels and rear bulkhead brackets.
+
+## Run locally
+
+Requires Node.js 22.12 or newer. OpenSCAD is required for local mesh rendering.
+
+```sh
+npm ci
+npm run dev
+```
+
+Open the address Vite prints. Start with dual Shure SLXD4 receivers or load a Samson study. Select the receivers, review **Fit checks**, then use **Download CAD package** for the project, assembly, component sources and hardware notes. Configuration can always be saved while fit checks are unresolved. Import a saved project or a device profile from JSON.
+
+The browser depicts planning envelopes. Open the standalone `assembly.scad` for the shaped model and a component SCAD for manufacturing. Render the component with F6 in OpenSCAD, then export STL. For command line workflows, see [DEVELOPMENT.md](DEVELOPMENT.md).
+
+## First prototype
+
+- Print the RF-DT1 male and female coupons from [the STL folder](prototypes/stl) or render [their SCAD sources](prototypes/coupons). Start with 0.25, 0.35 and 0.45 mm. Keep each pair marked.
+- The [449 mm Samson study](examples/samson-449-study) records why 5/9/5 mm fails with the selected printed ears.
+- The [Samson bench example](examples/samson-bench) contains four drillable side adapters with no invented receiver mounting coordinates. It is laid out in a custom 500 mm front panel reference so it can be used to study the parts on a bench. Its rack ears have that custom hole spacing.
+- The [dual SLXD4 example](examples/shure-slxd4-dual) uses the 19 inch rack preset. The [synthetic mixed example](examples/synthetic-mixed) includes an antenna and rear joining bracket. Its mounting holes belong to virtual test fixtures.
+
+Use [MEASUREMENT_GUIDE.md](MEASUREMENT_GUIDE.md) and [docs/PHYSICAL_VALIDATION.md](docs/PHYSICAL_VALIDATION.md) before attaching prototype parts to hardware. See [ROADMAP.md](ROADMAP.md) for unfinished work. Physical testing is pending.
+
+## Repository map
+
+| Area | Contents |
+| --- | --- |
+| `app/` | React controls and interactive SVG planning preview |
+| `core/` | Project data, fit rules, component placement and packaging |
+| `cad/` | Shared OpenSCAD solids |
+| `profiles/`, `schemas/` | Versioned profile records and JSON contracts |
+| `examples/`, `prototypes/` | Reproducible projects and coupon sources |
+| `scripts/`, `tests/` | Generation, schema, fit and mesh checks |
+
+Licensing is pending. See [PROJECT.md](PROJECT.md).

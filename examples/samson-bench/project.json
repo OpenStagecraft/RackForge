@@ -1,0 +1,201 @@
+{
+  "schemaVersion": 1,
+  "interfaceVersion": "RF-DT1",
+  "left": {
+    "schemaVersion": 1,
+    "id": "samson-ur7",
+    "revision": 1,
+    "manufacturer": "Samson",
+    "model": "Synth 7 UR7",
+    "category": "wireless receiver",
+    "chassis": {
+      "width": 215,
+      "height": 45,
+      "depth": 189
+    },
+    "roundedHeight": true,
+    "frontPanel": null,
+    "massKg": 1.4,
+    "mounts": {
+      "left": null,
+      "right": null,
+      "rear": null
+    },
+    "connectors": null,
+    "vents": null,
+    "recesses": null,
+    "antennas": {
+      "count": 2,
+      "connector": "BNC",
+      "location": "front"
+    },
+    "orientations": [
+      "upright"
+    ],
+    "sources": [
+      {
+        "url": "https://www.presence.qc.ca/Content/Images/uploaded/Samson_manuel_SynthSeven.pdf",
+        "title": "Samson SynthSeven owner's manual"
+      }
+    ],
+    "provenance": "Manual gives rounded 45 mm height and describes dual installation in one rack space. Measure the equipment without feet and distinguish chassis, fascia and connectors.",
+    "verification": {
+      "preliminary": true,
+      "measured": false,
+      "cadFit": false,
+      "testPrinted": false,
+      "fitTested": false,
+      "mechanicallyTested": false,
+      "synthetic": false
+    },
+    "cableChannelZ": {
+      "left": null,
+      "right": null
+    }
+  },
+  "right": {
+    "schemaVersion": 1,
+    "id": "samson-ur7",
+    "revision": 1,
+    "manufacturer": "Samson",
+    "model": "Synth 7 UR7",
+    "category": "wireless receiver",
+    "chassis": {
+      "width": 215,
+      "height": 45,
+      "depth": 189
+    },
+    "roundedHeight": true,
+    "frontPanel": null,
+    "massKg": 1.4,
+    "mounts": {
+      "left": null,
+      "right": null,
+      "rear": null
+    },
+    "connectors": null,
+    "vents": null,
+    "recesses": null,
+    "antennas": {
+      "count": 2,
+      "connector": "BNC",
+      "location": "front"
+    },
+    "orientations": [
+      "upright"
+    ],
+    "sources": [
+      {
+        "url": "https://www.presence.qc.ca/Content/Images/uploaded/Samson_manuel_SynthSeven.pdf",
+        "title": "Samson SynthSeven owner's manual"
+      }
+    ],
+    "provenance": "Manual gives rounded 45 mm height and describes dual installation in one rack space. Measure the equipment without feet and distinguish chassis, fascia and connectors.",
+    "verification": {
+      "preliminary": true,
+      "measured": false,
+      "cadFit": false,
+      "testPrinted": false,
+      "fitTested": false,
+      "mechanicallyTested": false,
+      "synthetic": false
+    },
+    "cableChannelZ": {
+      "left": null,
+      "right": null
+    }
+  },
+  "rack": {
+    "panelWidth": 500,
+    "railSpacing": 482,
+    "unitHeight": 44.45,
+    "panelHeight": 43.66,
+    "usableWidth": 470,
+    "depth": 350,
+    "railHoleSpacing": 31.75,
+    "railHoleDiameter": 7.2,
+    "installX": 1,
+    "installZ": 0.2
+  },
+  "leftOuter": 10,
+  "rightOuter": 10,
+  "centreWidth": 13.7,
+  "tolerance": 0.3,
+  "leftEar": {
+    "kind": "printed",
+    "thickness": 6,
+    "frontBnc": false
+  },
+  "rightEar": {
+    "kind": "printed",
+    "thickness": 6,
+    "frontBnc": false
+  },
+  "frontSetback": 6,
+  "hardware": {
+    "thread": "M3",
+    "clearance": 3.3,
+    "nutAF": 5.7,
+    "nutDepth": 2.7,
+    "nutAngle": 0,
+    "headDiameter": 6,
+    "headDepth": 0,
+    "retention": "captive",
+    "insertDiameter": 4.2,
+    "insertDepth": 5
+  },
+  "adapterHeight": 38,
+  "offsetX": 0,
+  "adapters": {
+    "outerLeft": {
+      "mode": "blank",
+      "holes": [],
+      "channels": [],
+      "reinforced": false
+    },
+    "innerLeft": {
+      "mode": "blank",
+      "holes": [],
+      "channels": [],
+      "reinforced": false
+    },
+    "innerRight": {
+      "mode": "blank",
+      "holes": [],
+      "channels": [],
+      "reinforced": false
+    },
+    "outerRight": {
+      "mode": "blank",
+      "holes": [],
+      "channels": [],
+      "reinforced": false
+    }
+  },
+  "channel": {
+    "width": 3.4,
+    "depth": 3,
+    "diameter": 2.5,
+    "bendRadius": 25
+  },
+  "bnc": {
+    "diameter": 13,
+    "flat": null,
+    "bodyDiameter": 18,
+    "maxPanel": 5
+  },
+  "frontCentre": false,
+  "rear": {
+    "enabled": false,
+    "ports": 0,
+    "setback": 46,
+    "thickness": 4,
+    "strainRelief": false
+  },
+  "print": {
+    "material": "PETG",
+    "nozzle": 0.4,
+    "wall": 1.6
+  },
+  "experimental": true
+}

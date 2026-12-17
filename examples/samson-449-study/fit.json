@@ -1,0 +1,72 @@
+[
+  {
+    "severity": "error",
+    "code": "width",
+    "message": "Assembly needs 450 mm including installation clearance. Check the rear envelope and offset."
+  },
+  {
+    "severity": "unverified",
+    "code": "rounded-height",
+    "message": "Synth 7 UR7 is listed at 45 mm. Measure the actual installed height against the 44.45 mm envelope."
+  },
+  {
+    "severity": "unverified",
+    "code": "profile",
+    "message": "Synth 7 UR7: Manual gives rounded 45 mm height and describes dual installation in one rack space. Measure the equipment without feet and distinguish chassis, fascia and connectors."
+  },
+  {
+    "severity": "unverified",
+    "code": "fascia",
+    "message": "Synth 7 UR7: measure front panel overhang and offset."
+  },
+  {
+    "severity": "unverified",
+    "code": "rounded-height",
+    "message": "Synth 7 UR7 is listed at 45 mm. Measure the actual installed height against the 44.45 mm envelope."
+  },
+  {
+    "severity": "unverified",
+    "code": "profile",
+    "message": "Synth 7 UR7: Manual gives rounded 45 mm height and describes dual installation in one rack space. Measure the equipment without feet and distinguish chassis, fascia and connectors."
+  },
+  {
+    "severity": "unverified",
+    "code": "fascia",
+    "message": "Synth 7 UR7: measure front panel overhang and offset."
+  },
+  {
+    "severity": "error",
+    "code": "ear-pocket",
+    "message": "Left outer adapter lacks room for the M3 ear fastener and its walls."
+  },
+  {
+    "severity": "unverified",
+    "code": "drill",
+    "message": "Left outer adapter is drillable. Locate the existing screws before drilling. Keep clear of the joint, channels and ear hardware."
+  },
+  {
+    "severity": "unverified",
+    "code": "drill",
+    "message": "Left centre adapter is drillable. Locate the existing screws before drilling. Keep clear of the joint, channels and ear hardware."
+  },
+  {
+    "severity": "unverified",
+    "code": "drill",
+    "message": "Right centre adapter is drillable. Locate the existing screws before drilling. Keep clear of the joint, channels and ear hardware."
+  },
+  {
+    "severity": "error",
+    "code": "ear-pocket",
+    "message": "Right outer adapter lacks room for the M3 ear fastener and its walls."
+  },
+  {
+    "severity": "unverified",
+    "code": "drill",
+    "message": "Right outer adapter is drillable. Locate the existing screws before drilling. Keep clear of the joint, channels and ear hardware."
+  },
+  {
+    "severity": "unverified",
+    "code": "rack-depth",
+    "message": "Measure usable rack depth, connector projection and rear service room."
+  }
+]

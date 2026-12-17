@@ -1,0 +1,361 @@
+{
+  "schemaVersion": 1,
+  "interfaceVersion": "RF-DT1",
+  "left": {
+    "schemaVersion": 1,
+    "revision": 1,
+    "id": "synthetic-197-42-152",
+    "manufacturer": "Synthetic",
+    "model": "Bench fixture",
+    "category": "test fixture",
+    "chassis": {
+      "width": 197,
+      "height": 42,
+      "depth": 152
+    },
+    "roundedHeight": false,
+    "frontPanel": {
+      "width": 197,
+      "height": 42,
+      "depth": 2,
+      "x": 0,
+      "y": 0,
+      "z": 0
+    },
+    "massKg": null,
+    "mounts": {
+      "left": [
+        {
+          "u": 118,
+          "z": 11,
+          "diameter": 3.4,
+          "thread": "M3",
+          "maxInsertion": 4,
+          "head": {
+            "diameter": 6,
+            "depth": 2
+          }
+        },
+        {
+          "u": 128,
+          "z": 27,
+          "diameter": 3.4,
+          "thread": "M3",
+          "maxInsertion": 4,
+          "head": {
+            "diameter": 6,
+            "depth": 2
+          }
+        }
+      ],
+      "right": [
+        {
+          "u": 120,
+          "z": 11,
+          "diameter": 3.4,
+          "thread": "M3",
+          "maxInsertion": 4,
+          "head": {
+            "diameter": 6,
+            "depth": 2
+          }
+        },
+        {
+          "u": 130,
+          "z": 27,
+          "diameter": 3.4,
+          "thread": "M3",
+          "maxInsertion": 4,
+          "head": {
+            "diameter": 6,
+            "depth": 2
+          }
+        }
+      ],
+      "rear": [
+        {
+          "u": 25,
+          "z": 10,
+          "diameter": 3.4,
+          "thread": "M3",
+          "maxInsertion": 4,
+          "head": {
+            "diameter": 6,
+            "depth": 2
+          }
+        },
+        {
+          "u": 145,
+          "z": 10,
+          "diameter": 3.4,
+          "thread": "M3",
+          "maxInsertion": 4,
+          "head": {
+            "diameter": 6,
+            "depth": 2
+          }
+        }
+      ]
+    },
+    "cableChannelZ": {
+      "left": [
+        4,
+        34
+      ],
+      "right": [
+        4,
+        34
+      ]
+    },
+    "connectors": [],
+    "vents": [],
+    "recesses": null,
+    "antennas": null,
+    "orientations": [
+      "upright"
+    ],
+    "sources": [],
+    "provenance": "Synthetic holes for automated CAD checks. No relationship to any receiver.",
+    "verification": {
+      "preliminary": true,
+      "measured": false,
+      "cadFit": false,
+      "testPrinted": false,
+      "fitTested": false,
+      "mechanicallyTested": false,
+      "synthetic": true
+    }
+  },
+  "right": {
+    "schemaVersion": 1,
+    "revision": 1,
+    "id": "synthetic-204-43-169",
+    "manufacturer": "Synthetic",
+    "model": "Bench fixture",
+    "category": "test fixture",
+    "chassis": {
+      "width": 204,
+      "height": 43,
+      "depth": 169
+    },
+    "roundedHeight": false,
+    "frontPanel": {
+      "width": 204,
+      "height": 43,
+      "depth": 2,
+      "x": 0,
+      "y": 0,
+      "z": 0
+    },
+    "massKg": null,
+    "mounts": {
+      "left": [
+        {
+          "u": 118,
+          "z": 11,
+          "diameter": 3.4,
+          "thread": "M3",
+          "maxInsertion": 4,
+          "head": {
+            "diameter": 6,
+            "depth": 2
+          }
+        },
+        {
+          "u": 128,
+          "z": 27,
+          "diameter": 3.4,
+          "thread": "M3",
+          "maxInsertion": 4,
+          "head": {
+            "diameter": 6,
+            "depth": 2
+          }
+        }
+      ],
+      "right": [
+        {
+          "u": 120,
+          "z": 11,
+          "diameter": 3.4,
+          "thread": "M3",
+          "maxInsertion": 4,
+          "head": {
+            "diameter": 6,
+            "depth": 2
+          }
+        },
+        {
+          "u": 130,
+          "z": 27,
+          "diameter": 3.4,
+          "thread": "M3",
+          "maxInsertion": 4,
+          "head": {
+            "diameter": 6,
+            "depth": 2
+          }
+        }
+      ],
+      "rear": [
+        {
+          "u": 25,
+          "z": 10,
+          "diameter": 3.4,
+          "thread": "M3",
+          "maxInsertion": 4,
+          "head": {
+            "diameter": 6,
+            "depth": 2
+          }
+        },
+        {
+          "u": 145,
+          "z": 10,
+          "diameter": 3.4,
+          "thread": "M3",
+          "maxInsertion": 4,
+          "head": {
+            "diameter": 6,
+            "depth": 2
+          }
+        }
+      ]
+    },
+    "cableChannelZ": {
+      "left": [
+        4,
+        34
+      ],
+      "right": [
+        4,
+        34
+      ]
+    },
+    "connectors": [],
+    "vents": [],
+    "recesses": null,
+    "antennas": null,
+    "orientations": [
+      "upright"
+    ],
+    "sources": [],
+    "provenance": "Synthetic holes for automated CAD checks. No relationship to any receiver.",
+    "verification": {
+      "preliminary": true,
+      "measured": false,
+      "cadFit": false,
+      "testPrinted": false,
+      "fitTested": false,
+      "mechanicallyTested": false,
+      "synthetic": true
+    }
+  },
+  "rack": {
+    "panelWidth": 482.6,
+    "railSpacing": 465.1,
+    "unitHeight": 44.45,
+    "panelHeight": 43.66,
+    "usableWidth": 449,
+    "depth": 320,
+    "railHoleSpacing": 31.75,
+    "railHoleDiameter": 7.2,
+    "installX": 1,
+    "installZ": 0.2
+  },
+  "leftOuter": 10,
+  "rightOuter": 10,
+  "centreWidth": 13.7,
+  "tolerance": 0.3,
+  "leftEar": {
+    "kind": "printed",
+    "thickness": 6,
+    "frontBnc": false
+  },
+  "rightEar": {
+    "kind": "printed",
+    "thickness": 6,
+    "frontBnc": false
+  },
+  "frontSetback": 6,
+  "hardware": {
+    "thread": "M3",
+    "clearance": 3.3,
+    "nutAF": 5.7,
+    "nutDepth": 2.7,
+    "nutAngle": 0,
+    "headDiameter": 6,
+    "headDepth": 0,
+    "retention": "captive",
+    "insertDiameter": 4.2,
+    "insertDepth": 5
+  },
+  "adapterHeight": 38,
+  "offsetX": 0,
+  "adapters": {
+    "outerLeft": {
+      "mode": "profile",
+      "holes": [],
+      "channels": [
+        0
+      ],
+      "reinforced": true,
+      "channelSource": "profile"
+    },
+    "innerLeft": {
+      "mode": "profile",
+      "holes": [],
+      "channels": [
+        0,
+        0
+      ],
+      "reinforced": false,
+      "channelSource": "profile"
+    },
+    "innerRight": {
+      "mode": "profile",
+      "holes": [],
+      "channels": [
+        0,
+        0
+      ],
+      "reinforced": false,
+      "channelSource": "profile"
+    },
+    "outerRight": {
+      "mode": "profile",
+      "holes": [],
+      "channels": [
+        0
+      ],
+      "reinforced": false,
+      "channelSource": "profile"
+    }
+  },
+  "channel": {
+    "width": 3.4,
+    "depth": 3,
+    "diameter": 2.5,
+    "bendRadius": 25
+  },
+  "bnc": {
+    "diameter": 13,
+    "flat": null,
+    "bodyDiameter": 18,
+    "maxPanel": 5
+  },
+  "frontCentre": false,
+  "rear": {
+    "enabled": true,
+    "ports": 4,
+    "setback": 50,
+    "thickness": 4,
+    "strainRelief": true
+  },
+  "print": {
+    "material": "PETG",
+    "nozzle": 0.4,
+    "wall": 1.6
+  },
+  "experimental": true
+}

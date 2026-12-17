@@ -1,0 +1,43 @@
+{
+  "schemaVersion": 1,
+  "revision": 1,
+  "id": "custom-receiver",
+  "manufacturer": "Custom",
+  "model": "Receiver",
+  "category": "wireless receiver",
+  "chassis": {
+    "width": 197,
+    "height": 42,
+    "depth": 150
+  },
+  "roundedHeight": false,
+  "frontPanel": null,
+  "massKg": null,
+  "mounts": {
+    "left": null,
+    "right": null,
+    "rear": null
+  },
+  "cableChannelZ": {
+    "left": null,
+    "right": null
+  },
+  "connectors": null,
+  "vents": null,
+  "recesses": null,
+  "antennas": null,
+  "orientations": [
+    "upright"
+  ],
+  "sources": [],
+  "provenance": "User supplied values. Confirm dimensions and mounting features independently.",
+  "verification": {
+    "preliminary": true,
+    "measured": false,
+    "cadFit": false,
+    "testPrinted": false,
+    "fitTested": false,
+    "mechanicallyTested": false,
+    "synthetic": false
+  }
+}
