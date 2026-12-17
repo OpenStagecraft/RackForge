@@ -1,6 +1,7 @@
 import { useId, useState } from 'react'
-import type { Kind, Layout, Part } from '../core/geometry.ts'
+import type { Kind, Layout } from '../core/geometry.ts'
 import type { Vec } from '../core/model.ts'
+import { previewCorners } from './previewLayout.ts'
 
 const paint: Record<Kind,string[]> = {
   device: ['#52657a','#394a5d','#62758b'],
@@ -11,26 +12,6 @@ const paint: Record<Kind,string[]> = {
 const legend: Record<Kind,string> = {device:'Receiver',printed:'Printed part',metal:'Metal / RF connector',rf:'RG316'}
 const faces = [[0,1,3,2],[2,3,7,6],[0,1,5,4],[0,2,6,4],[1,3,7,5],[4,5,7,6]]
 
-function corners(part: Part, exploded: boolean): Vec[] {
-  const sign = part.sign ?? 1
-  const centre = part.origin[0] + sign*part.size[0]/2
-  const dx = exploded ? Math.sign(centre) * (part.kind === 'device' ? 23 : 44) : 0
-  const dy = exploded ? part.module === 'rf_rear' || part.id.startsWith('rear-bnc') ? 22 : part.module === 'rf_ear' ? -18 : 0 : 0
-  const dz = exploded && part.kind !== 'device' ? part.kind === 'metal' ? 25 : 12 : 0
-  const origin = [...part.origin] as Vec
-  if (part.module === 'rf_bulkhead' || part.module === 'rf_cable') {
-    origin[0] -= part.size[0]/2
-    origin[2] -= part.size[2]/2
-  } else if (part.module === 'rf_bolt') {
-    origin[1] -= part.size[1]/2
-    origin[2] -= part.size[2]/2
-  }
-  return Array.from({length:8},(_,i) => [
-    origin[0]+dx+((i&1) ? sign*part.size[0] : 0),
-    origin[1]+dy+((i&2) ? part.size[1] : 0),
-    origin[2]+dz+((i&4) ? part.size[2] : 0),
-  ])
-}
 export function Preview({layout}: {layout: Layout}) {
   const [angle,setAngle] = useState(18)
   const [exploded,setExploded] = useState(false)
@@ -41,7 +22,8 @@ export function Preview({layout}: {layout: Layout}) {
   const visible = layout.parts.filter(p => p.size.every(n => n > 0))
   const active = visible.some(part => part.id === selected) ? selected : ''
   const project = ([x,y,z]: Vec) => [x*co-y*si, -(x*si+y*co)*0.43-z*0.91, (x*si+y*co)*0.91-z*0.43]
-  const boxes = visible.map(part => ({part, corners: corners(part,exploded).map(project)}))
+  const hasRightReceiver = visible.some(part => part.id === 'receiver-right')
+  const boxes = visible.map(part => ({part, corners: previewCorners(part,exploded,hasRightReceiver).map(project)}))
   const points = boxes.flatMap(box => box.corners)
   const lowX = Math.min(...points.map(point => point[0]),0) - 18
   const lowY = Math.min(...points.map(point => point[1]),0) - 18
