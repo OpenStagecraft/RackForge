@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "id": "sennheiser-ew-d-em",
+  "revision": 1,
+  "manufacturer": "Sennheiser",
+  "model": "EW-D EM",
+  "category": "wireless receiver",
+  "chassis": {
+    "width": 212,
+    "height": 44.2,
+    "depth": 189
+  },
+  "roundedHeight": false,
+  "frontPanel": null,
+  "massKg": null,
+  "mounts": {
+    "left": null,
+    "right": null,
+    "rear": null
+  },
+  "connectors": null,
+  "vents": null,
+  "recesses": null,
+  "antennas": {
+    "count": 2,
+    "connector": "BNC",
+    "location": "rear"
+  },
+  "orientations": [
+    "upright"
+  ],
+  "sources": [
+    {
+      "url": "https://assets.sennheiser.com/global-downloads/file/19628/EW-D_EM_Product_specification_v1.2_EN.pdf",
+      "title": "Manufacturer receiver specification"
+    }
+  ],
+  "provenance": "Supplied preliminary 44.2 mm height retained. Manufacturer specification rounds it to 44 mm. Measure chassis and fascia separately.",
+  "verification": {
+    "preliminary": true,
+    "measured": false,
+    "cadFit": false,
+    "testPrinted": false,
+    "fitTested": false,
+    "mechanicallyTested": false,
+    "synthetic": false
+  }
+}

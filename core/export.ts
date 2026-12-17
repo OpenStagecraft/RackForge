@@ -1,0 +1,120 @@
+import { strToU8, zipSync } from 'fflate'
+import { joint, plan } from './geometry.ts'
+import type { Layout, Part, Value } from './geometry.ts'
+import { GENERATOR, INTERFACE } from './model.ts'
+import type { Project } from './model.ts'
+import { projectProblem } from './io.ts'
+
+const colors = {device: [0.22,0.26,0.32], printed: [0.2,0.65,0.77], metal: [0.68,0.73,0.78], rf: [0.92,0.46,0.18]}
+function scad(value: Value): string {
+  if (value === null) return 'undef'
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) throw new Error('CAD parameters must be finite numbers.')
+    return Number(value.toFixed(6)).toString()
+  }
+  if (Array.isArray(value)) return '[' + value.map(scad).join(', ') + ']'
+  return JSON.stringify(value)
+}
+function comment(value: string): string {
+  return value.replace(/[\r\n\u2028\u2029]/g, ' ')
+}
+function header(title: string, p?: Project) {
+  const profile = (side: 'left' | 'right') => {
+    const item = p?.[side]
+    return item ? `${comment(item.id)} revision ${item.revision}` : 'blank'
+  }
+  return [
+    '// RackForge ' + GENERATOR + ' • ' + comment(title),
+    '// Mating interface: ' + INTERFACE + ' • units: mm',
+    '// Prototype geometry. Independently verify fit and mechanical performance.',
+    ...(p ? [`// Left: ${profile('left')} | right: ${profile('right')}`,
+      `// Print: ${p.print.material}, ${p.print.nozzle} mm nozzle, ${p.print.wall} mm minimum wall.`] : []),
+    '',
+  ].join('\n')
+}
+const parameters: Record<string, string[]> = {
+  rf_adapter: ['width','length','height','role','fit','rail_end','lock_y','lock_z','lock_diameter','dovetail',
+    'device_holes','channel_z','channel_width','channel_depth','device_depth','wall','ribbed','ear_z','ear_diameter',
+    'retention','nut_af','nut_depth','nut_angle','insert_diameter','insert_depth'],
+  rf_ear: ['width','height','thickness','setback','adapter_width','boss_x','bolt_z','ear_diameter',
+    'head_diameter','head_depth','rail_x','rail_spacing','rail_diameter','bnc_x','bnc_diameter','bnc_flat'],
+  rf_rear: ['width','height','thickness','run','centre_width','wing','lock_y','lock_z','lock_diameter',
+    'ports','pitch','bnc_diameter','bnc_flat','strain_relief'],
+  rf_template: ['depth','height','holes'],
+}
+function invocation(part: Part): string {
+  return `${part.module}(${part.args.map(scad).join(', ')});`
+}
+function standalone(part: Part): string {
+  const names = parameters[part.module]
+  if (!names || names.length !== part.args.length) throw new Error('Missing CAD parameter names for ' + part.id)
+  const declaration = names.map((name, i) => `${name} = ${scad(part.args[i])};`).join('\n')
+  const local = `${part.module}(${names.join(', ')});`
+  // Preserve final handedness in each standalone part.
+  return declaration + '\n\n' + (part.sign === -1 ? 'mirror([1, 0, 0]) ' : '') + local + '\n'
+}
+export function assemblySource(p: Project, layout: Layout, library: string): string {
+  const lines = layout.parts.filter(part => part.module !== 'rf_template').map(part => {
+    const mirror = part.sign === -1 ? 'mirror([1, 0, 0]) ' : ''
+    return `// ${comment(part.name)}\ncolor(${scad(colors[part.kind])}) translate(${scad(part.origin)}) ${mirror}${invocation(part)}`
+  })
+  const notes = layout.issues.map(issue => `// ${issue.severity.toUpperCase()}: ${comment(issue.message)}`)
+  return [header('assembly visualization',p), ...notes, library, ...lines, ''].join('\n')
+}
+export function coupons(library: string): Record<string,string> {
+  return Object.fromEntries([0.15,0.25,0.35,0.45,0.6].flatMap(fit => ([1,2] as const).map(role => {
+    const id = `coupon-${fit.toFixed(2)}-${role === 1 ? 'male' : 'female'}`
+    const call = `rf_coupon(${role}, ${fit}, 6.7, 25, 48, ${joint.lockDiameter}, ${scad([joint.rise,joint.root,joint.crown,joint.railStart])});`
+    // Mark on the slicer or bag, preserving the working surfaces.
+    return [id + '.scad', [header(id),library,call,''].join('\n')]
+  })))
+}
+export function hardwareList(p: Project, layout: Layout): string {
+  const screwEntries = layout.parts.filter(part => part.module === 'rf_adapter')
+  const ears = p.hardware
+  const channelCount = layout.parts.filter(part => part.module === 'rf_cable').length
+  const bncCount = layout.parts.filter(part => part.module === 'rf_bulkhead').length
+  const wing = p.rear.enabled ? 2 * Math.max(3,p.print.wall*2) : 0
+  const minimumLockLength = Math.ceil(p.centreWidth + wing + 5)
+  const lines = [
+    '# Hardware and assembly notes', '',
+    `RackForge ${GENERATOR}, ${p.interfaceVersion}, ${p.print.material}, ${p.print.nozzle} mm nozzle.`, '',
+    '- Four rack screws and matching washers/cage nuts for your rails.',
+    `- Four ${ears.thread} ear screws. Check installed ear setback, recess, thread reach and protrusion.`,
+    ears.retention === 'captive' ? `- Four metal ${ears.thread} nuts. Check actual across flats and thickness against the pockets.`
+      : ears.retention === 'insert' ? `- Four ${ears.thread} heat set inserts of the selected diameter and length.`
+      : '- Fabricate or select the metal ear retention hardware before printing. The SCAD body includes pilot bores only.',
+    ...(p.right ? [`- Two M3 centre through bolts (at least ${minimumLockLength} mm under head at the assumed washer/nut stack), four washers and two metal locking nuts. Check service clearance at the rear tail.`] : []),
+    ...(bncCount ? [`- ${bncCount} 50 ohm BNC bulkhead connectors. Confirm flats, nut wrench access, maximum panel thickness and cable projections against the datasheet.`] : []),
+    ...(channelCount ? [`- ${channelCount} RG316 cables in the selected channels. Choose cable and connector lengths after checking routes and bend radii.`] : []),
+    '',
+    ...screwEntries.map(part => {
+      const count = (part.args[10] as Value[]).length
+      return `- ${part.name}: ${count ? count + ' modeled holes' : 'drillable blank'}. Confirm receiver thread and maximum safe insertion before selecting screws.`
+    }),
+    '', 'Attach each adapter independently using existing receiver holes. Recess centre screw heads flush.',
+    'Slide the assembled receivers together from the front of the female track. Install both rear through bolts.',
+    'Slide the assembly into the rack with rear support in place. Reverse these steps for service.',
+    '', 'Use dense material at mounting pads and joint features. RackForge geometry has no physical fit or load certification.', '',
+    ...layout.issues.map(issue => `- **${issue.severity}**: ${issue.message}`), '',
+  ]
+  return lines.join('\n')
+}
+export function projectFiles(p: Project, library: string): Record<string,string> {
+  const problem = projectProblem(p)
+  if (problem) throw new Error(problem)
+  const layout = plan(p)
+  if (!layout.canExport) throw new Error('Fix blocking fit checks before exporting manufacturing geometry.')
+  const parts = Object.fromEntries(layout.parts.filter(part => part.export).map(part => [
+    part.id + '.scad', [header(part.name,p),library,standalone(part)].join('\n'),
+  ]))
+  return {
+    'project.json': JSON.stringify(p,null,2) + '\n',
+    'assembly.scad': assemblySource(p,layout,library),
+    'hardware.md': hardwareList(p,layout),
+    ...parts,
+  }
+}
+export function makeZip(files: Record<string,string>): Uint8Array {
+  return zipSync(Object.fromEntries(Object.entries(files).map(([name,value]) => [name,strToU8(value)])))
+}

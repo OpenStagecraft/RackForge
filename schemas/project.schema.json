@@ -1,0 +1,901 @@
+{
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": 1
+    },
+    "interfaceVersion": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 300
+    },
+    "rack": {
+      "type": "object",
+      "properties": {
+        "panelWidth": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 2000
+        },
+        "railSpacing": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 2000
+        },
+        "unitHeight": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 2000
+        },
+        "panelHeight": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 2000
+        },
+        "usableWidth": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 2000
+        },
+        "depth": {
+          "anyOf": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 2000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "railHoleSpacing": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 2000
+        },
+        "railHoleDiameter": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 2000
+        },
+        "installX": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2000
+        },
+        "installZ": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2000
+        }
+      },
+      "required": [
+        "panelWidth",
+        "railSpacing",
+        "unitHeight",
+        "panelHeight",
+        "usableWidth",
+        "depth",
+        "railHoleSpacing",
+        "railHoleDiameter",
+        "installX",
+        "installZ"
+      ],
+      "additionalProperties": false
+    },
+    "left": {
+      "$ref": "https://rackforge.invalid/device-profile.schema.json"
+    },
+    "right": {
+      "anyOf": [
+        {
+          "$ref": "https://rackforge.invalid/device-profile.schema.json"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "leftOuter": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 2000
+    },
+    "rightOuter": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 2000
+    },
+    "centreWidth": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 2000
+    },
+    "tolerance": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 2000
+    },
+    "leftEar": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "printed",
+            "metal"
+          ]
+        },
+        "thickness": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 2000
+        },
+        "frontBnc": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "kind",
+        "thickness",
+        "frontBnc"
+      ],
+      "additionalProperties": false
+    },
+    "rightEar": {
+      "type": "object",
+      "properties": {
+        "kind": {
+          "enum": [
+            "printed",
+            "metal"
+          ]
+        },
+        "thickness": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 2000
+        },
+        "frontBnc": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "kind",
+        "thickness",
+        "frontBnc"
+      ],
+      "additionalProperties": false
+    },
+    "hardware": {
+      "type": "object",
+      "properties": {
+        "thread": {
+          "enum": [
+            "M3",
+            "M4",
+            "M5"
+          ]
+        },
+        "clearance": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 2000
+        },
+        "nutAF": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 2000
+        },
+        "nutDepth": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 2000
+        },
+        "nutAngle": {
+          "enum": [
+            0,
+            30
+          ]
+        },
+        "headDiameter": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 2000
+        },
+        "headDepth": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2000
+        },
+        "retention": {
+          "enum": [
+            "captive",
+            "insert",
+            "metal"
+          ]
+        },
+        "insertDiameter": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 2000
+        },
+        "insertDepth": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 2000
+        }
+      },
+      "required": [
+        "thread",
+        "clearance",
+        "nutAF",
+        "nutDepth",
+        "nutAngle",
+        "headDiameter",
+        "headDepth",
+        "retention",
+        "insertDiameter",
+        "insertDepth"
+      ],
+      "additionalProperties": false
+    },
+    "adapterHeight": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 2000
+    },
+    "adapters": {
+      "type": "object",
+      "properties": {
+        "outerLeft": {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "enum": [
+                "blank",
+                "profile",
+                "custom"
+              ]
+            },
+            "holes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "u": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 2000
+                  },
+                  "z": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 2000
+                  },
+                  "diameter": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 2000
+                  },
+                  "thread": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 300
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "maxInsertion": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 2000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "head": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "diameter": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "maximum": 2000
+                          },
+                          "depth": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "maximum": 2000
+                          }
+                        },
+                        "required": [
+                          "diameter",
+                          "depth"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "u",
+                  "z",
+                  "diameter",
+                  "thread",
+                  "maxInsertion",
+                  "head"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 32
+            },
+            "channels": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 2000
+              },
+              "maxItems": 2
+            },
+            "reinforced": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "mode",
+            "holes",
+            "channels",
+            "reinforced"
+          ],
+          "additionalProperties": false
+        },
+        "innerLeft": {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "enum": [
+                "blank",
+                "profile",
+                "custom"
+              ]
+            },
+            "holes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "u": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 2000
+                  },
+                  "z": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 2000
+                  },
+                  "diameter": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 2000
+                  },
+                  "thread": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 300
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "maxInsertion": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 2000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "head": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "diameter": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "maximum": 2000
+                          },
+                          "depth": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "maximum": 2000
+                          }
+                        },
+                        "required": [
+                          "diameter",
+                          "depth"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "u",
+                  "z",
+                  "diameter",
+                  "thread",
+                  "maxInsertion",
+                  "head"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 32
+            },
+            "channels": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 2000
+              },
+              "maxItems": 2
+            },
+            "reinforced": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "mode",
+            "holes",
+            "channels",
+            "reinforced"
+          ],
+          "additionalProperties": false
+        },
+        "innerRight": {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "enum": [
+                "blank",
+                "profile",
+                "custom"
+              ]
+            },
+            "holes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "u": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 2000
+                  },
+                  "z": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 2000
+                  },
+                  "diameter": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 2000
+                  },
+                  "thread": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 300
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "maxInsertion": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 2000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "head": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "diameter": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "maximum": 2000
+                          },
+                          "depth": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "maximum": 2000
+                          }
+                        },
+                        "required": [
+                          "diameter",
+                          "depth"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "u",
+                  "z",
+                  "diameter",
+                  "thread",
+                  "maxInsertion",
+                  "head"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 32
+            },
+            "channels": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 2000
+              },
+              "maxItems": 2
+            },
+            "reinforced": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "mode",
+            "holes",
+            "channels",
+            "reinforced"
+          ],
+          "additionalProperties": false
+        },
+        "outerRight": {
+          "type": "object",
+          "properties": {
+            "mode": {
+              "enum": [
+                "blank",
+                "profile",
+                "custom"
+              ]
+            },
+            "holes": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "u": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 2000
+                  },
+                  "z": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 2000
+                  },
+                  "diameter": {
+                    "type": "number",
+                    "exclusiveMinimum": 0,
+                    "maximum": 2000
+                  },
+                  "thread": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "minLength": 1,
+                        "maxLength": 300
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "maxInsertion": {
+                    "anyOf": [
+                      {
+                        "type": "number",
+                        "exclusiveMinimum": 0,
+                        "maximum": 2000
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  },
+                  "head": {
+                    "anyOf": [
+                      {
+                        "type": "object",
+                        "properties": {
+                          "diameter": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "maximum": 2000
+                          },
+                          "depth": {
+                            "type": "number",
+                            "exclusiveMinimum": 0,
+                            "maximum": 2000
+                          }
+                        },
+                        "required": [
+                          "diameter",
+                          "depth"
+                        ],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "null"
+                      }
+                    ]
+                  }
+                },
+                "required": [
+                  "u",
+                  "z",
+                  "diameter",
+                  "thread",
+                  "maxInsertion",
+                  "head"
+                ],
+                "additionalProperties": false
+              },
+              "maxItems": 32
+            },
+            "channels": {
+              "type": "array",
+              "items": {
+                "type": "number",
+                "minimum": 0,
+                "maximum": 2000
+              },
+              "maxItems": 2
+            },
+            "reinforced": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "mode",
+            "holes",
+            "channels",
+            "reinforced"
+          ],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "outerLeft",
+        "innerLeft",
+        "innerRight",
+        "outerRight"
+      ],
+      "additionalProperties": false
+    },
+    "channel": {
+      "type": "object",
+      "properties": {
+        "width": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 2000
+        },
+        "depth": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 2000
+        },
+        "diameter": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 2000
+        },
+        "bendRadius": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 2000
+        }
+      },
+      "required": [
+        "width",
+        "depth",
+        "diameter",
+        "bendRadius"
+      ],
+      "additionalProperties": false
+    },
+    "bnc": {
+      "type": "object",
+      "properties": {
+        "diameter": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 2000
+        },
+        "flat": {
+          "anyOf": [
+            {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 2000
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "bodyDiameter": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 2000
+        },
+        "maxPanel": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 2000
+        }
+      },
+      "required": [
+        "diameter",
+        "flat",
+        "bodyDiameter",
+        "maxPanel"
+      ],
+      "additionalProperties": false
+    },
+    "frontCentre": {
+      "type": "boolean"
+    },
+    "rear": {
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "ports": {
+          "enum": [
+            0,
+            1,
+            2,
+            3,
+            4
+          ]
+        },
+        "setback": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 2000
+        },
+        "thickness": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 2000
+        },
+        "strainRelief": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "enabled",
+        "ports",
+        "setback",
+        "thickness",
+        "strainRelief"
+      ],
+      "additionalProperties": false
+    },
+    "print": {
+      "type": "object",
+      "properties": {
+        "material": {
+          "enum": [
+            "PETG",
+            "ASA",
+            "nylon"
+          ]
+        },
+        "nozzle": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 2000
+        },
+        "wall": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 2000
+        }
+      },
+      "required": [
+        "material",
+        "nozzle",
+        "wall"
+      ],
+      "additionalProperties": false
+    },
+    "experimental": {
+      "type": "boolean"
+    },
+    "frontSetback": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 2000
+    },
+    "offsetX": {
+      "type": "number",
+      "minimum": -2000,
+      "maximum": 2000
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "interfaceVersion",
+    "rack",
+    "left",
+    "right",
+    "leftOuter",
+    "rightOuter",
+    "centreWidth",
+    "tolerance",
+    "leftEar",
+    "rightEar",
+    "frontSetback",
+    "hardware",
+    "adapterHeight",
+    "offsetX",
+    "adapters",
+    "channel",
+    "bnc",
+    "frontCentre",
+    "rear",
+    "print",
+    "experimental"
+  ],
+  "additionalProperties": false,
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "RackForge project v1"
+}

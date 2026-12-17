@@ -1,0 +1,108 @@
+export const INTERFACE = 'RF-DT1'
+export const GENERATOR = '0.1.0'
+
+export type Side = 'left' | 'right' | 'rear' | 'front'
+export type Vec = [number, number, number]
+export type Hole = {
+  u: number
+  z: number
+  diameter: number
+  thread: string | null
+  maxInsertion: number | null
+  head: { diameter: number; depth: number } | null
+}
+export type Dimensions = { width: number; height: number; depth: number }
+export type Zone = { face: Side; u: number; z: number; width: number; height: number; projection: number }
+export type Profile = {
+  schemaVersion: 1
+  id: string
+  revision: number
+  manufacturer: string
+  model: string
+  category: string
+  chassis: Dimensions
+  roundedHeight: boolean
+  frontPanel: (Dimensions & { x: number; y: number; z: number }) | null
+  massKg: number | null
+  mounts: Record<'left' | 'right' | 'rear', Hole[] | null>
+  connectors: Zone[] | null
+  vents: Zone[] | null
+  recesses: Zone[] | null
+  antennas: { count: number; connector: string | null; location: Side } | null
+  orientations: ('upright' | 'inverted')[]
+  sources: { url: string; title: string }[]
+  provenance: string
+  verification: Record<'preliminary' | 'measured' | 'cadFit' | 'testPrinted' | 'fitTested' | 'mechanicallyTested' | 'synthetic', boolean>
+}
+
+export const adapterIds = ['outerLeft', 'innerLeft', 'innerRight', 'outerRight'] as const
+export type AdapterId = typeof adapterIds[number]
+export type AdapterOptions = { mode: 'blank' | 'profile' | 'custom'; holes: Hole[]; channels: number[]; reinforced: boolean }
+export type Ear = { kind: 'printed' | 'metal'; thickness: number; frontBnc: boolean }
+export type Hardware = {
+  thread: 'M3' | 'M4' | 'M5'
+  clearance: number; nutAF: number; nutDepth: number; nutAngle: 0 | 30
+  headDiameter: number; headDepth: number
+  retention: 'captive' | 'insert' | 'metal'
+  insertDiameter: number; insertDepth: number
+}
+export type Project = {
+  schemaVersion: 1
+  interfaceVersion: string
+  rack: {
+    panelWidth: number; railSpacing: number; unitHeight: number; panelHeight: number
+    usableWidth: number; depth: number | null; railHoleSpacing: number; railHoleDiameter: number
+    installX: number; installZ: number
+  }
+  left: Profile; right: Profile | null
+  leftOuter: number; rightOuter: number; centreWidth: number; tolerance: number
+  leftEar: Ear; rightEar: Ear
+  frontSetback: number
+  hardware: Hardware
+  adapterHeight: number
+  offsetX: number
+  adapters: Record<AdapterId, AdapterOptions>
+  channel: { width: number; depth: number; diameter: number; bendRadius: number }
+  bnc: { diameter: number; flat: number | null; bodyDiameter: number; maxPanel: number }
+  frontCentre: boolean
+  rear: { enabled: boolean; ports: 0 | 1 | 2 | 3 | 4; setback: number; thickness: number; strainRelief: boolean }
+  print: { material: 'PETG' | 'ASA' | 'nylon'; nozzle: number; wall: number }
+  experimental: boolean
+}
+export function threadHardware(thread: Hardware['thread']): Hardware {
+  const size = Number(thread.slice(1))
+  const [clearance, nutAF, nutDepth, headDiameter, insertDiameter, insertDepth] = {
+    M3: [3.3, 5.7, 2.7, 6, 4.2, 5],
+    M4: [4.4, 7.2, 3.4, 7.8, 5.5, 6],
+    M5: [5.5, 8.2, 4.4, 9.5, 6.4, 7],
+  }[thread]
+  return { thread, clearance, nutAF, nutDepth, nutAngle: 0, headDiameter, headDepth: 0,
+    retention: 'captive', insertDiameter, insertDepth: Math.max(size, insertDepth) }
+}
+export function defaultProject(left: Profile, right: Profile | null): Project {
+  const ear = (): Ear => ({kind: 'printed', thickness: 6, frontBnc: false})
+  const adapter = (): AdapterOptions => ({mode: 'blank', holes: [], channels: [], reinforced: false})
+  return {
+    schemaVersion: 1, interfaceVersion: INTERFACE, left, right,
+    rack: {panelWidth: 482.6, railSpacing: 465.1, unitHeight: 44.45, panelHeight: 43.66,
+      usableWidth: 449, depth: null, railHoleSpacing: 31.75, railHoleDiameter: 7.2, installX: 1, installZ: 0.2},
+    leftOuter: 10, rightOuter: 10, centreWidth: 13.7, tolerance: 0.3, leftEar: ear(), rightEar: ear(),
+    frontSetback: 6, hardware: threadHardware('M3'), adapterHeight: 38, offsetX: 0,
+    adapters: {outerLeft: adapter(), innerLeft: adapter(), innerRight: adapter(), outerRight: adapter()},
+    channel: {width: 3.4, depth: 3, diameter: 2.5, bendRadius: 25},
+    bnc: {diameter: 13, flat: null, bodyDiameter: 18, maxPanel: 5},
+    frontCentre: false, rear: {enabled: false, ports: 0, setback: 34, thickness: 4, strainRelief: false},
+    print: {material: 'PETG', nozzle: 0.4, wall: 1.6}, experimental: true,
+  }
+}
+export function customProfile(): Profile {
+  return {
+    schemaVersion: 1, revision: 1, id: 'custom-receiver', manufacturer: 'Custom', model: 'Receiver',
+    category: 'wireless receiver', chassis: {width: 197, height: 42, depth: 150}, roundedHeight: false,
+    frontPanel: null, massKg: null, mounts: {left: null, right: null, rear: null},
+    connectors: null, vents: null, recesses: null, antennas: null, orientations: ['upright'], sources: [],
+    provenance: 'User supplied values. Confirm dimensions and mounting features independently.',
+    verification: {preliminary: true, measured: false, cadFit: false, testPrinted: false, fitTested: false,
+      mechanicallyTested: false, synthetic: false},
+  }
+}

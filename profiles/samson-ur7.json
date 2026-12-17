@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "id": "samson-ur7",
+  "revision": 1,
+  "manufacturer": "Samson",
+  "model": "Synth 7 UR7",
+  "category": "wireless receiver",
+  "chassis": {
+    "width": 215,
+    "height": 45,
+    "depth": 189
+  },
+  "roundedHeight": true,
+  "frontPanel": null,
+  "massKg": 1.4,
+  "mounts": {
+    "left": null,
+    "right": null,
+    "rear": null
+  },
+  "connectors": null,
+  "vents": null,
+  "recesses": null,
+  "antennas": {
+    "count": 2,
+    "connector": "BNC",
+    "location": "front"
+  },
+  "orientations": [
+    "upright"
+  ],
+  "sources": [
+    {
+      "url": "https://www.presence.qc.ca/Content/Images/uploaded/Samson_manuel_SynthSeven.pdf",
+      "title": "Samson SynthSeven owner's manual"
+    }
+  ],
+  "provenance": "Manual gives rounded 45 mm height and describes dual installation in one rack space. Measure the equipment without feet and distinguish chassis, fascia and connectors.",
+  "verification": {
+    "preliminary": true,
+    "measured": false,
+    "cadFit": false,
+    "testPrinted": false,
+    "fitTested": false,
+    "mechanicallyTested": false,
+    "synthetic": false
+  }
+}

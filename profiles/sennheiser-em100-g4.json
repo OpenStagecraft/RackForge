@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "id": "sennheiser-em100-g4",
+  "revision": 1,
+  "manufacturer": "Sennheiser",
+  "model": "EM 100 G4",
+  "category": "wireless receiver",
+  "chassis": {
+    "width": 212,
+    "height": 43,
+    "depth": 190
+  },
+  "roundedHeight": false,
+  "frontPanel": null,
+  "massKg": 0.98,
+  "mounts": {
+    "left": null,
+    "right": null,
+    "rear": null
+  },
+  "connectors": null,
+  "vents": null,
+  "recesses": null,
+  "antennas": {
+    "count": 2,
+    "connector": "BNC",
+    "location": "rear"
+  },
+  "orientations": [
+    "upright"
+  ],
+  "sources": [
+    {
+      "url": "https://www.sennheiser.com/en-us/catalog/products/wireless-systems/em-100-g4/em-100-g4-d-507951",
+      "title": "Manufacturer product specifications"
+    },
+    {
+      "url": "https://assets.sennheiser.com/global-downloads/file/10009/SP_1133_v2.0_ew_100_G4-ME_3_Product_Specification_EN.pdf#page=5",
+      "title": "Manufacturer outline drawing"
+    }
+  ],
+  "provenance": "Manufacturer approximate envelope. Outline drawing distinguishes several chassis and fascia dimensions.",
+  "verification": {
+    "preliminary": true,
+    "measured": false,
+    "cadFit": false,
+    "testPrinted": false,
+    "fitTested": false,
+    "mechanicallyTested": false,
+    "synthetic": false
+  }
+}

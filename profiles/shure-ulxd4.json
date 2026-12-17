@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "id": "shure-ulxd4",
+  "revision": 1,
+  "manufacturer": "Shure",
+  "model": "ULXD4",
+  "category": "wireless receiver",
+  "chassis": {
+    "width": 197,
+    "height": 42,
+    "depth": 171
+  },
+  "roundedHeight": false,
+  "frontPanel": null,
+  "massKg": null,
+  "mounts": {
+    "left": null,
+    "right": null,
+    "rear": null
+  },
+  "connectors": null,
+  "vents": null,
+  "recesses": null,
+  "antennas": {
+    "count": 2,
+    "connector": "BNC",
+    "location": "rear"
+  },
+  "orientations": [
+    "upright"
+  ],
+  "sources": [
+    {
+      "url": "https://www.shure.com/en-US/docs/guide/ULXD",
+      "title": "Shure system user guide"
+    }
+  ],
+  "provenance": "Supplied preliminary envelope. Confirm the dimensional convention against the receiver variant.",
+  "verification": {
+    "preliminary": true,
+    "measured": false,
+    "cadFit": false,
+    "testPrinted": false,
+    "fitTested": false,
+    "mechanicallyTested": false,
+    "synthetic": false
+  }
+}

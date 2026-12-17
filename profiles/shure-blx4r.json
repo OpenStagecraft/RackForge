@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "id": "shure-blx4r",
+  "revision": 1,
+  "manufacturer": "Shure",
+  "model": "BLX4R",
+  "category": "wireless receiver",
+  "chassis": {
+    "width": 198,
+    "height": 42,
+    "depth": 163
+  },
+  "roundedHeight": false,
+  "frontPanel": null,
+  "massKg": null,
+  "mounts": {
+    "left": null,
+    "right": null,
+    "rear": null
+  },
+  "connectors": null,
+  "vents": null,
+  "recesses": null,
+  "antennas": {
+    "count": 2,
+    "connector": "BNC",
+    "location": "rear"
+  },
+  "orientations": [
+    "upright"
+  ],
+  "sources": [
+    {
+      "url": "https://www.shure.com/en-US/docs/guide/BLX4R",
+      "title": "Shure system user guide"
+    }
+  ],
+  "provenance": "Supplied preliminary envelope. Confirm the dimensional convention against the receiver variant.",
+  "verification": {
+    "preliminary": true,
+    "measured": false,
+    "cadFit": false,
+    "testPrinted": false,
+    "fitTested": false,
+    "mechanicallyTested": false,
+    "synthetic": false
+  }
+}

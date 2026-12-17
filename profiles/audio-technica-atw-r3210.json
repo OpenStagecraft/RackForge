@@ -1,0 +1,52 @@
+{
+  "schemaVersion": 1,
+  "id": "audio-technica-atw-r3210",
+  "revision": 1,
+  "manufacturer": "Audio-Technica",
+  "model": "ATW-R3210",
+  "category": "wireless receiver",
+  "chassis": {
+    "width": 210,
+    "height": 43.4,
+    "depth": 191
+  },
+  "roundedHeight": false,
+  "frontPanel": null,
+  "massKg": 1.1,
+  "mounts": {
+    "left": null,
+    "right": null,
+    "rear": null
+  },
+  "connectors": null,
+  "vents": null,
+  "recesses": null,
+  "antennas": {
+    "count": 2,
+    "connector": "BNC",
+    "location": "rear"
+  },
+  "orientations": [
+    "upright"
+  ],
+  "sources": [
+    {
+      "url": "https://www.audio-technica.com.hk/index.php?lang=eng&op=productdetails&pid=1255",
+      "title": "Manufacturer product specifications"
+    },
+    {
+      "url": "https://www.audio-technica.com.hk/templates/index/file/Wireless3000_UM_V1_EN.pdf#page=28",
+      "title": "Manufacturer outline drawing"
+    }
+  ],
+  "provenance": "Manufacturer chassis dimensions exclude additional protrusions shown in the outline drawing.",
+  "verification": {
+    "preliminary": true,
+    "measured": false,
+    "cadFit": false,
+    "testPrinted": false,
+    "fitTested": false,
+    "mechanicallyTested": false,
+    "synthetic": false
+  }
+}

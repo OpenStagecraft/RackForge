@@ -1,0 +1,48 @@
+{
+  "schemaVersion": 1,
+  "id": "akg-sr420",
+  "revision": 1,
+  "manufacturer": "AKG",
+  "model": "SR420",
+  "category": "wireless receiver",
+  "chassis": {
+    "width": 200,
+    "height": 44,
+    "depth": 150
+  },
+  "roundedHeight": false,
+  "frontPanel": null,
+  "massKg": null,
+  "mounts": {
+    "left": null,
+    "right": null,
+    "rear": null
+  },
+  "connectors": null,
+  "vents": null,
+  "recesses": null,
+  "antennas": {
+    "count": 2,
+    "connector": "BNC",
+    "location": "rear"
+  },
+  "orientations": [
+    "upright"
+  ],
+  "sources": [
+    {
+      "url": "https://global.akg.com/SR420%2BGroup_.html?dwvar_SR420+Group__color=Black-GLOBAL-Current",
+      "title": "Manufacturer receiver specifications"
+    }
+  ],
+  "provenance": "Supplied preliminary dimensions. Measure feet, chassis and fascia separately.",
+  "verification": {
+    "preliminary": true,
+    "measured": false,
+    "cadFit": false,
+    "testPrinted": false,
+    "fitTested": false,
+    "mechanicallyTested": false,
+    "synthetic": false
+  }
+}
