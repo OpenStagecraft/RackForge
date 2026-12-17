@@ -1,6 +1,7 @@
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { defaultProject } from '../core/model.ts'
+import { benchFit } from '../core/fit.ts'
 import { plan } from '../core/geometry.ts'
 import { coupons, projectFiles } from '../core/export.ts'
 import { rfFixture, library, profile } from '../tests/fixture.mjs'
@@ -17,8 +18,7 @@ await save('examples/samson-449-study', {
   'project.json': JSON.stringify(compact,null,2)+'\n',
   'fit.json': JSON.stringify(plan(compact).issues,null,2)+'\n',
 })
-const bench = defaultProject(samson,samson)
-Object.assign(bench.rack,{panelWidth:500,railSpacing:482,usableWidth:470,depth:350})
+const bench = benchFit(defaultProject(samson,samson))
 await save('examples/samson-bench',projectFiles(bench,library))
 await save('examples/shure-slxd4-dual',projectFiles(defaultProject(shure,shure),library))
 await save('examples/synthetic-mixed',projectFiles(rfFixture(),library))

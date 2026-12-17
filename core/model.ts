@@ -51,6 +51,7 @@ export type Project = {
   schemaVersion: 1
   interfaceVersion: string
   rack: {
+    purpose?: 'bench'
     panelWidth: number; railSpacing: number; unitHeight: number; panelHeight: number
     usableWidth: number; depth: number | null; railHoleSpacing: number; railHoleDiameter: number
     installX: number; installZ: number

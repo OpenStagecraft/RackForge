@@ -24,6 +24,19 @@ const near = (a: number, b: number, distance: number) => Math.abs(a - b) < dista
 const overlaps = (a: number, spanA: number, b: number, spanB: number) => a < b + spanB - 1e-7 && b < a + spanA - 1e-7
 const pretty = (x: number) => Number(x.toFixed(2))
 
+function earHardwareEnvelope(hw: Project['hardware']) {
+  const pocketWidth = hw.retention === 'insert' ? hw.insertDiameter
+    : hw.retention === 'captive' ? hw.nutAF / Math.cos(Math.PI / 6) : hw.clearance
+  return {pocketWidth, projectedHead: Math.max(hw.headDiameter, hw.clearance)}
+}
+
+export function minimumAdapterWidths(p: Project) {
+  const {pocketWidth,projectedHead} = earHardwareEnvelope(p.hardware)
+  const outer = Math.max(pocketWidth,projectedHead) + 2 * p.print.wall
+  const centre = 2 * Math.max(joint.rise + p.print.wall, p.print.wall + joint.lockDiameter / 2) + p.tolerance
+  return {outer,centre}
+}
+
 export function plan(p: Project): Layout {
   const issues: Issue[] = []
   const parts: Part[] = []
@@ -60,8 +73,9 @@ export function plan(p: Project): Layout {
   const frontBncAvailable: [boolean, boolean] = [false, false]
   const railRange = rack.railHoleSpacing / 2 + rack.railHoleDiameter / 2
   const earBoltZ = [rack.panelHeight / 2 - 9, rack.panelHeight / 2 + 9]
-  const pocketWidth = hw.retention === 'insert' ? hw.insertDiameter : hw.retention === 'captive' ? hw.nutAF / Math.cos(Math.PI / 6) : hw.clearance
-  const projectedHead = Math.max(hw.headDiameter, hw.clearance)
+  const {pocketWidth,projectedHead} = earHardwareEnvelope(hw)
+  const minimumWidths = minimumAdapterWidths(p)
+  if (rack.purpose === 'bench') warn('bench-envelope', 'Custom bench envelope. Its mounting dimensions differ from a standard 19-inch rack.')
   if (p.interfaceVersion !== INTERFACE) error('interface', 'Unsupported mating interface version.')
   if (rack.panelWidth <= rack.usableWidth || rack.railSpacing >= rack.panelWidth ||
       rack.usableWidth >= rack.railSpacing || rack.panelHeight > rack.unitHeight) {
@@ -82,8 +96,8 @@ export function plan(p: Project): Layout {
     error('ear-hardware', 'Ear screw clearance, head and retention dimensions do not fit the selected thread.')
   }
   if (right && (fit < 0.12 || fit > 0.8)) error('tolerance', 'RF-DT1 allows 0.12 to 0.8 mm tolerance per specified axis.')
-  if (right && (centreHalf - joint.rise < wall || centreHalf < wall + joint.lockDiameter / 2)) {
-    error('centre-width', `RF-DT1 requires at least ${pretty(2 * (joint.rise + wall) + fit)} mm with this wall and fit. Increase the centre width.`)
+  if (right && p.centreWidth < minimumWidths.centre) {
+    error('centre-width', `RF-DT1 requires at least ${pretty(minimumWidths.centre)} mm with this wall and fit. Increase the centre width.`)
   }
   if (right && (h / 2 - joint.lockOffset - joint.lockDiameter / 2 < wall || railEnd - joint.railStart < 30 ||
       joint.crown / 2 + fit + wall > h / 2)) {
@@ -158,7 +172,7 @@ export function plan(p: Project): Layout {
     if (id === 'outerRight') outerChannels[1] = channels
     if (width < wall * 2) error('adapter-wall', `${name} is too thin for two minimum walls.`)
     const earZ = earBoltZ.map(z => z - z0)
-    if (role === 0 && (width < Math.max(pocketWidth, projectedHead) + 2 * wall ||
+    if (role === 0 && (width < minimumWidths.outer ||
         earZ.some(z => z < pocketWidth / 2 + wall || z > h - pocketWidth / 2 - wall))) {
       error('ear-pocket', `${name} lacks room for the ${hw.thread} ear fastener and its walls.`)
     }

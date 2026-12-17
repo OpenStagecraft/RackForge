@@ -5,6 +5,7 @@ import { adapterIds, customProfile, defaultProject, GENERATOR, threadHardware } 
 import type { AdapterId, Hole, Profile, Project } from '../core/model.ts'
 import { projectProblem, readProfile, readProject } from '../core/io.ts'
 import { plan } from '../core/geometry.ts'
+import { benchFit, fitReceiverGeometry, selectReceiver, suggestBenchFit } from '../core/fit.ts'
 import { coupons, hardwareList, makeZip, projectFiles } from '../core/export.ts'
 import library from '../cad/rackforge.scad?raw'
 import { Preview } from './Preview.tsx'
@@ -51,6 +52,8 @@ function App() {
   const [part,setPart] = useState('assembly.scad')
   const [coupon,setCoupon] = useState('coupon-0.35-male.scad')
   const [preset,setPreset] = useState('shure')
+  const [autoFit,setAutoFit] = useState(true)
+  const benchSuggestion = useMemo(()=>suggestBenchFit(p),[p])
   const problem = useMemo(()=>projectProblem(p),[p])
   const layout = useMemo(()=>plan(p),[p])
   const couponFiles = useMemo(()=>coupons(library),[])
@@ -71,8 +74,17 @@ function App() {
     const next = value === 'shure' || value === 'single' ? defaultProject(shure,value==='single' ? null : shure)
       : defaultProject(samson,value==='mixed' ? shure : samson)
     if (value === 'samson') Object.assign(next,{leftOuter:5,rightOuter:5,centreWidth:9})
-    if (value === 'bench') Object.assign(next.rack,{panelWidth:500,railSpacing:482,usableWidth:470,depth:350})
-    setProject(next)
+    setAutoFit(true)
+    setProject(value === 'bench' ? benchFit(next) : next)
+  }
+  function replaceReceiver(side: 'left'|'right', receiver: Profile | null) {
+    setPreset('customized')
+    setProject(old=>side === 'right' ? selectReceiver(old,'right',receiver,autoFit)
+      : receiver ? selectReceiver(old,'left',receiver,autoFit) : old)
+  }
+  function refit() {
+    setPreset('customized')
+    setProject(fitReceiverGeometry)
   }
   async function importFile(event: ChangeEvent<HTMLInputElement>, target: 'project'|'left'|'right') {
     const file = event.target.files?.[0]
@@ -84,10 +96,11 @@ function App() {
       if (target === 'project') {
         setProject(readProject(text))
         setPreset('imported')
+        setAutoFit(false)
       } else {
         const result = readProfile(text)
         setLocalProfiles(old=>[...old.filter(pr=>pr.id!==result.id || pr.revision!==result.revision),result])
-        editable(draft=>{draft[target]=result})
+        replaceReceiver(target,result)
       }
       setNotice(`Loaded ${file.name}.`)
     } catch (e) { setNotice(e instanceof Error ? e.message : String(e)) }
@@ -104,10 +117,9 @@ function App() {
     items.push(['custom','New custom receiver'])
     if (side==='right') items.unshift(['blank','Blanking panel'])
     function select(value: string) {
-      editable(draft=>{
-        if (value==='blank') draft.right=null
-        else draft[side]=value==='custom' ? customProfile() : [...all].reverse().find(pr=>profileKey(pr)===value) ?? customProfile()
-      })
+      const selected = value === 'blank' ? null : value === 'custom' ? customProfile()
+        : [...all].reverse().find(pr=>profileKey(pr)===value) ?? customProfile()
+      replaceReceiver(side,selected)
     }
     return <div className="receiver">
       <Select label={side==='left' ? 'Left receiver' : 'Right receiver'} options={items} value={key} onChange={select}/>
@@ -115,17 +127,23 @@ function App() {
       <Settings title="Dimensions and profile JSON">
         {current && <>
           <div className="fields">
-            {(['width','height','depth'] as const).map(k=>field(k+' (mm)',current.chassis[k],(draft,v)=>{
-              const profile=draft[side]
-              if (!profile) return
-              if (!profile.id.startsWith('custom-')) {
-                profile.id='custom-'+(profile.id.length>61 ? profile.id.slice(0,60).replace(/-$/,'') : profile.id)
-                profile.revision=1
-              }
-              profile.chassis[k]=v
-              profile.verification={...customProfile().verification,synthetic:profile.verification.synthetic}
-              profile.provenance='User edited envelope. Confirm mounting data and fit independently.'
-            }))}
+            {(['width','height','depth'] as const).map(k=><Numeric key={k} label={k+' (mm)'} value={current.chassis[k]} onChange={v=>{
+              if (v===null) return
+              setPreset('customized')
+              setProject(old=>{
+                const draft=structuredClone(old)
+                const profile=draft[side]
+                if (!profile) return old
+                if (!profile.id.startsWith('custom-')) {
+                  profile.id='custom-'+(profile.id.length>61 ? profile.id.slice(0,60).replace(/-$/,'') : profile.id)
+                  profile.revision=1
+                }
+                profile.chassis[k]=v
+                profile.verification={...customProfile().verification,synthetic:profile.verification.synthetic}
+                profile.provenance='User edited envelope. Confirm mounting data and fit independently.'
+                return autoFit ? fitReceiverGeometry(draft) : draft
+              })
+            }}/>)}
           </div>
           <button type="button" onClick={()=>download(current.id+'.json',json(current),'application/json')}>Save profile JSON</button>
           {current.sources.length>0 && <ul className="sources">{current.sources.map((src,i)=><li key={i}>
@@ -185,8 +203,14 @@ function App() {
         <h2>Configuration</h2>
         <Select label="Load preset" value={preset} onChange={choosePreset}
           options={ [['shure','Dual Shure SLXD4'],['samson','Dual Samson UR7 · 449 mm study'],['bench','Dual Samson UR7 · bench model'],
-            ['mixed','Samson UR7 + Shure SLXD4'],['single','Single Shure + blanking panel'],...(preset==='imported' ? [['imported','Imported project'] as [string,string]] : [])] }/>
+            ['mixed','Samson UR7 + Shure SLXD4'],['single','Single Shure + blanking panel'],...(preset==='imported' ? [['imported','Imported project'] as [string,string]] : []),
+            ...(preset==='customized' ? [['customized','Current receiver selection'] as [string,string]] : [])] }/>
         {receiver('left')}{receiver('right')}
+        <Toggle checked={autoFit} change={v=>{
+          setAutoFit(v)
+          if (v) refit()
+        }}>Auto fit adapters when receivers change</Toggle>
+        <button type="button" onClick={refit}>Fit adapters to current rack</button>
         <Settings title="Rack envelope">
           <div className="fields">
             {([
@@ -272,6 +296,13 @@ function App() {
             <div><dt>Left / right ear width</dt><dd>{layout.earWidths.map(mm).join(' / ')}</dd></div>
             <div><dt>Left / right side clearance</dt><dd>{mm(layout.leftClear)} / {mm(layout.rightClear)}</dd></div>
           </dl>
+          {benchSuggestion && !problem && <div className="issue warning">
+            <p>The selected pair needs more room with the current hardware. The bench layout uses a {mm(benchSuggestion.rack.panelWidth)} front panel and {mm(benchSuggestion.rack.usableWidth)} usable width.</p>
+            <button type="button" onClick={()=>{
+              setProject(benchSuggestion)
+              setPreset('customized')
+            }}>Use wider bench layout</button>
+          </div>}
           {problem && <p role="alert" className="issue error">{problem}</p>}
           <ul className="issues">{[...layout.issues].sort((a,b)=>['error','warning','unverified'].indexOf(a.severity)-['error','warning','unverified'].indexOf(b.severity))
             .map((issue,i)=><li className={'issue '+issue.severity} key={i}><strong>{issue.severity}</strong> {issue.message}</li>)}</ul>

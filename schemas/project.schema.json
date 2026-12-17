@@ -12,6 +12,7 @@
     "rack": {
       "type": "object",
       "properties": {
+        "purpose": { "const": "bench" },
         "panelWidth": {
           "type": "number",
           "exclusiveMinimum": 0,

@@ -18,6 +18,7 @@ Slide the assembly into the rack with rear support in place. Reverse these steps
 
 Use dense material at mounting pads and joint features. RackForge geometry has no physical fit or load certification.
 
+- **warning**: Custom bench envelope. Its mounting dimensions differ from a standard 19-inch rack.
 - **unverified**: Synth 7 UR7 is listed at 45 mm. Measure the actual installed height against the 44.45 mm envelope.
 - **unverified**: Synth 7 UR7: Manual gives rounded 45 mm height and describes dual installation in one rack space. Measure the equipment without feet and distinguish chassis, fascia and connectors.
 - **unverified**: Synth 7 UR7: measure front panel overhang and offset.

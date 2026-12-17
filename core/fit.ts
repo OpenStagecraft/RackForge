@@ -1,0 +1,92 @@
+import { joint, minimumAdapterWidths, plan } from './geometry.ts'
+import { adapterIds } from './model.ts'
+import type { AdapterId, Profile, Project } from './model.ts'
+
+const roundUp = (value: number, step: number) => Number((Math.ceil((value - 1e-9) / step) * step).toFixed(2))
+const widthCodes = new Set(['width','ear-width'])
+const errors = (p: Project) => plan(p).issues.filter(issue => issue.severity === 'error')
+
+function mountAt(p: Project, id: AdapterId) {
+  const owner = id === 'outerLeft' || id === 'innerLeft' || (id === 'outerRight' && !p.right) ? 'left' : 'right'
+  const device = id === 'innerLeft' && !p.right ? null : p[owner]
+  const face = id === 'outerLeft' || id === 'innerRight' ? 'left' as const : 'right' as const
+  return {device,face,owner}
+}
+
+export function selectReceiver(p: Project, side: 'left', receiver: Profile, autoFit: boolean): Project
+export function selectReceiver(p: Project, side: 'right', receiver: Profile | null, autoFit: boolean): Project
+export function selectReceiver(p: Project, side: 'left' | 'right', receiver: Profile | null, autoFit: boolean): Project {
+  if (side === 'left' && !receiver) return p
+  const next = side === 'left' && receiver ? {...p,left:receiver} : {...p,right:receiver}
+  next.adapters = {...p.adapters}
+  for (const id of adapterIds) {
+    const {device,face,owner} = mountAt(next,id)
+    const previous = mountAt(p,id)
+    if (device === previous.device && owner === previous.owner) continue
+    next.adapters[id] = {
+      mode: device?.mounts[face]?.length ? 'profile' : 'blank',
+      holes: [], channels: [], reinforced: false,
+    }
+  }
+  // A rear joining bracket needs two receivers. It remains configured for a later pair.
+  if (!next.right && next.rear.enabled) next.rear = {...next.rear,enabled:false}
+  return autoFit ? fitReceiverGeometry(next) : next
+}
+
+export function fitReceiverGeometry(p: Project): Project {
+  const limit = Math.min(p.left.chassis.height,p.right?.chassis.height ?? Infinity,p.rack.unitHeight - p.rack.installZ)
+  const minimum = minimumAdapterWidths(p)
+  const outerMin = roundUp(minimum.outer,0.01)
+  const centreMin = roundUp(minimum.centre,0.01)
+  const current: Project = {
+    ...p,
+    adapterHeight: limit > 0 ? Math.min(p.adapterHeight,limit) : p.adapterHeight,
+    leftOuter: Math.max(p.leftOuter,outerMin),
+    rightOuter: Math.max(p.rightOuter,outerMin),
+    centreWidth: p.right ? Math.max(p.centreWidth,centreMin) : p.centreWidth,
+    frontSetback: Math.max(p.frontSetback,p.leftEar.thickness,p.rightEar.thickness),
+  }
+  const issues = errors(current)
+  const baseline = new Set(issues.filter(issue => !widthCodes.has(issue.code)).map(issue => issue.code))
+  if (!issues.some(issue => widthCodes.has(issue.code))) return current
+
+  const deviceWidth = p.left.chassis.width + (p.right?.chassis.width ?? 0)
+  const rackBudget = Math.min(p.rack.usableWidth - p.rack.installX,
+    p.rack.railSpacing - p.rack.railHoleDiameter - 2 * p.print.wall)
+  // Try the existing offset first. Bring it toward the rack centre only if necessary.
+  for (const offsetX of new Set([p.offsetX,0])) {
+    const slack = rackBudget - 2 * Math.abs(offsetX) - deviceWidth
+    const floor = 2 * outerMin + (p.right ? centreMin : 0)
+    if (slack < floor) continue
+    const extra = current.leftOuter + current.rightOuter + (p.right ? current.centreWidth : 0) - floor
+    const fraction = extra > 0 ? Math.min(1,(slack-floor)/extra) : 0
+    const shrink = (width: number, low: number) => Math.max(low,Math.floor((low+(width-low)*fraction+1e-8)*100)/100)
+    const candidate: Project = {
+      ...current, offsetX,
+      leftOuter: shrink(current.leftOuter,outerMin), rightOuter: shrink(current.rightOuter,outerMin),
+      centreWidth: p.right ? shrink(current.centreWidth,centreMin) : current.centreWidth,
+    }
+    if (errors(candidate).every(issue => baseline.has(issue.code))) return candidate
+  }
+  return current
+}
+
+export function benchFit(p: Project): Project {
+  const {occupied} = plan(p)
+  const usableWidth = Math.max(470,p.rack.usableWidth,roundUp(occupied+p.rack.installX+2*Math.abs(p.offsetX),5))
+  const railSpacing = Math.max(p.rack.railSpacing,usableWidth+12,
+    occupied+2*Math.abs(p.offsetX)+p.rack.railHoleDiameter+2*p.print.wall+0.1)
+  const panelWidth = Math.max(p.rack.panelWidth,railSpacing+18,
+    railSpacing+p.rack.railHoleDiameter+2*p.print.wall+0.1)
+  const chassisDepth = Math.max(p.left.chassis.depth,p.right?.chassis.depth ?? 0)
+  const tail = p.rear.enabled ? Math.max(joint.rearPad,p.rear.setback+p.rear.thickness+
+    (p.rear.ports ? 16+p.channel.bendRadius : 0)) : p.right ? joint.rearPad : 0
+  const depth = Math.max(350,p.rack.depth ?? 0,roundUp(p.frontSetback+chassisDepth+tail,5))
+  return {...p,rack:{...p.rack,purpose:'bench',usableWidth,railSpacing,panelWidth,depth}}
+}
+
+export function suggestBenchFit(p: Project): Project | null {
+  if (p.rack.purpose === 'bench' || !errors(p).some(issue => widthCodes.has(issue.code))) return null
+  const candidate = benchFit(p)
+  return errors(candidate).length === 0 ? candidate : null
+}

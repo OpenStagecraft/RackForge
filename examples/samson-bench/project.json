@@ -115,7 +115,8 @@
     "railHoleSpacing": 31.75,
     "railHoleDiameter": 7.2,
     "installX": 1,
-    "installZ": 0.2
+    "installZ": 0.2,
+    "purpose": "bench"
   },
   "leftOuter": 10,
   "rightOuter": 10,

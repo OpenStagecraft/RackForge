@@ -13,6 +13,8 @@ npm run dev
 
 Open the address Vite prints. Start with dual Shure SLXD4 receivers or load a Samson study. Select the receivers, review **Fit checks**, then use **Download CAD package** for the project, assembly, component sources and hardware notes. Configuration can always be saved while fit checks are unresolved. Import a saved project or a device profile from JSON.
 
+Receiver changes automatically size the adapters for the selected rack and load the new receiver's mounting pattern when the profile has one. Turn off **Auto fit adapters when receivers change** to keep manual dimensions. If the receiver pair needs more width, **Use wider bench layout** applies a clearly marked custom envelope when the other fit checks pass. The dual UR7 bench model uses a 500 mm front panel and 470 mm usable width.
+
 The browser depicts planning envelopes. Open the standalone `assembly.scad` for the shaped model and a component SCAD for manufacturing. Render the component with F6 in OpenSCAD, then export STL. For command line workflows, see [DEVELOPMENT.md](DEVELOPMENT.md).
 
 ## Publish with GitHub Pages

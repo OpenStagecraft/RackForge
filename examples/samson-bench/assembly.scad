@@ -4,6 +4,7 @@
 // Left: samson-ur7 revision 1 | right: samson-ur7 revision 1
 // Print: PETG, 0.4 mm nozzle, 1.6 mm minimum wall.
 
+// WARNING: Custom bench envelope. Its mounting dimensions differ from a standard 19-inch rack.
 // UNVERIFIED: Synth 7 UR7 is listed at 45 mm. Measure the actual installed height against the 44.45 mm envelope.
 // UNVERIFIED: Synth 7 UR7: Manual gives rounded 45 mm height and describes dual installation in one rack space. Measure the equipment without feet and distinguish chassis, fascia and connectors.
 // UNVERIFIED: Synth 7 UR7: measure front panel overhang and offset.
