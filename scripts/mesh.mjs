@@ -3,10 +3,10 @@ import { spawnSync } from 'node:child_process'
 import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { coupons, projectFiles } from '../core/export.ts'
+import { coupons, partParameters, projectFiles } from '../core/export.ts'
 import { fixture, library, profile, rfFixture } from '../tests/fixture.mjs'
 import { joint, plan } from '../core/geometry.ts'
-import { defaultProject } from '../core/model.ts'
+import { defaultProject, threadHardware } from '../core/model.ts'
 import { fitReceiverGeometry } from '../core/fit.ts'
 
 const executable = process.env.OPENSCAD || 'openscad'
@@ -195,6 +195,23 @@ try {
   }
   render('outerLeft.scad',projectFiles(fixture(),library)['outerLeft.scad'],undefined,'ribbed-')
   checkRfClearance(p)
+  const slotted = defaultProject(profile('shure-slxd4'),null)
+  slotted.fabrication = 'cnc'
+  slotted.hardware = {...threadHardware('#6-32'),headStyle:'countersunk',headDiameter:6.9}
+  const fitted = fitReceiverGeometry(slotted)
+  const ear = plan(fitted).parts.find(part=>part.id==='ear-left')
+  const {rail_x,rail_spacing,rail_diameter,rail_travel,thickness,height,boss_x,bolt_z,ear_diameter,head_diameter,head_depth} = partParameters(ear)
+  render('ear-left.scad',projectFiles(fitted,library)['ear-left.scad'],ear.size,'countersunk-')
+  expectEmpty('slotted ear has horizontal travel and a tapered screw seat',`intersection() {
+    ${call(ear)}
+    union() {
+      for (z=[${height}/2-${rail_spacing}/2,${height}/2+${rail_spacing}/2])
+        for (dx=[-${rail_travel}/2,${rail_travel}/2])
+          rf_y_bore(${rail_x}+dx,-0.1,z,${rail_diameter}-0.1,${thickness}+0.2);
+      translate([${boss_x},0,${bolt_z[0]}]) rotate([-90,0,0])
+        cylinder(d1=${head_diameter}-0.1,d2=${ear_diameter}-0.1,h=${head_depth});
+    }
+  }`)
   const ur7 = profile('samson-ur7')
   const bench = defaultProject(ur7,ur7)
   Object.assign(bench.rack,{panelWidth:500,railSpacing:482,usableWidth:470,depth:350})

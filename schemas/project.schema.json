@@ -1,5 +1,18 @@
 {
   "type": "object",
+  "definitions": {
+    "joiningThread": { "enum": ["M3", "M4", "M5", "#4-40", "#6-32", "#8-32"] },
+    "screwLength": { "type": "number", "exclusiveMinimum": 0, "maximum": 2000 },
+    "throughScrew": {
+      "type": "object",
+      "properties": {
+        "thread": { "$ref": "#/definitions/joiningThread" },
+        "length": { "$ref": "#/definitions/screwLength" }
+      },
+      "required": ["thread"],
+      "additionalProperties": false
+    }
+  },
   "properties": {
     "schemaVersion": {
       "const": 1
@@ -55,6 +68,7 @@
           "exclusiveMinimum": 0,
           "maximum": 2000
         },
+        "railSlotTravel": {"type":"number","minimum":0,"maximum":20},
         "railHoleDiameter": {
           "type": "number",
           "exclusiveMinimum": 0,
@@ -132,6 +146,7 @@
           "exclusiveMinimum": 0,
           "maximum": 2000
         },
+        "attachment": { "enum": ["auto", "screwed", "integral"] },
         "frontBnc": {
           "type": "boolean"
         }
@@ -157,6 +172,7 @@
           "exclusiveMinimum": 0,
           "maximum": 2000
         },
+        "attachment": { "enum": ["auto", "screwed", "integral"] },
         "frontBnc": {
           "type": "boolean"
         }
@@ -171,13 +187,9 @@
     "hardware": {
       "type": "object",
       "properties": {
-        "thread": {
-          "enum": [
-            "M3",
-            "M4",
-            "M5"
-          ]
-        },
+        "thread": { "$ref": "#/definitions/joiningThread" },
+        "headStyle": { "enum": ["socket", "countersunk"] },
+        "length": { "$ref": "#/definitions/screwLength" },
         "clearance": {
           "type": "number",
           "exclusiveMinimum": 0,
@@ -884,6 +896,14 @@
         "nozzle",
         "wall"
       ],
+      "additionalProperties": false
+    },
+    "fasteners": {
+      "type": "object",
+      "properties": {
+        "centre": { "$ref": "#/definitions/throughScrew" },
+        "rear": { "$ref": "#/definitions/throughScrew" }
+      },
       "additionalProperties": false
     },
     "fabrication": { "enum": ["cnc", "proof"] },

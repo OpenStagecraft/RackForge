@@ -2,10 +2,10 @@
 
 RackForge 0.1.1, RF-DT1, PETG, 0.4 mm nozzle.
 
-- Four rack screws and matching washers/cage nuts for your rails.
-- Four M3 ear screws. Check installed ear setback, recess, thread reach and protrusion.
+- Four rack screws and matching washers or cage nuts for your rails. Rack slots add 2 mm total left/right travel around each 7.2 mm clearance opening. Use washers or heads that fully bridge the slots.
+- Four ear screws, M3 × 0.5 by 12 mm (socket-head, length under head). Check installed ear setback, recess, thread reach and protrusion.
 - Four metal M3 nuts. Check actual across flats and thickness against the pockets.
-- Two M3 centre through bolts (at least 19 mm under head at the assumed washer/nut stack), four washers and two metal locking nuts. Check service clearance at the rear tail.
+- Two M3 × 0.5 by 20 mm socket-head centre through screws (length under head), four washers and two matching locking nuts. Check service clearance at the rear tail.
 
 - Left outer adapter: drillable blank. Confirm receiver thread and maximum safe insertion before selecting screws.
 - Left centre adapter: drillable blank. Confirm receiver thread and maximum safe insertion before selecting screws.

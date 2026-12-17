@@ -128,7 +128,7 @@ module rf_bnc_cut(x,y,z,d,flat,length,double_flat=false) {
 }
 
 module rf_ear(w,h,t,setback,adapter_w,boss_x,ear_z,ear_d,head_d,head_depth,
-    rail_x,rail_spacing,rail_d,bnc_x,bnc_d,bnc_flat,channel_z,channel_w,channel_d) {
+    rail_x,rail_spacing,rail_d,bnc_x,bnc_d,bnc_flat,channel_z,channel_w,channel_d,rail_travel=0,head_angle=0) {
     difference() {
         union() {
             cube([w,t,h]);
@@ -137,16 +137,21 @@ module rf_ear(w,h,t,setback,adapter_w,boss_x,ear_z,ear_d,head_d,head_depth,
         }
         for (z=ear_z) {
             rf_y_bore(boss_x,-rf_e,z,ear_d,setback+2*rf_e);
-            if (head_depth > 0) rf_y_bore(boss_x,-rf_e,z,head_d,head_depth+rf_e);
+            if (head_depth > 0)
+                if (head_angle > 0)
+                    translate([boss_x,-rf_e,z]) rotate([-90,0,0])
+                        cylinder(d1=head_d+2*rf_e*tan(head_angle/2),d2=ear_d,h=head_depth+rf_e);
+                else rf_y_bore(boss_x,-rf_e,z,head_d,head_depth+rf_e);
         }
         for (z=[h/2-rail_spacing/2,h/2+rail_spacing/2])
-            rf_y_bore(rail_x,-rf_e,z,rail_d,t+2*rf_e);
+            hull() for (dx=[-rail_travel/2,rail_travel/2])
+                rf_y_bore(rail_x+dx,-rf_e,z,rail_d,t+2*rf_e);
         if (!is_undef(bnc_x)) rf_bnc_cut(bnc_x,-rf_e,h/2,bnc_d,bnc_flat,t+2*rf_e);
         for (z=channel_z) rf_channel(z,channel_d,channel_w,setback);
     }
 }
 
-module rf_rear(w,h,t,run,centre,wing,wing_z,lock_y,lock_z,lock_d,port_x,bnc_d,bnc_flat,strain_relief,panel_bolt_z=[]) {
+module rf_rear(w,h,t,run,centre,wing,wing_z,lock_y,lock_z,lock_d,port_x,bnc_d,bnc_flat,strain_relief,panel_bolt_z=[],panel_bolt_d=undef) {
     difference() {
         union() {
             translate([0,run,0]) cube([w,t,h]);
@@ -154,7 +159,7 @@ module rf_rear(w,h,t,run,centre,wing,wing_z,lock_y,lock_z,lock_d,port_x,bnc_d,bn
                 translate([x,0,wing_z[0]]) cube([wing,run+rf_e,wing_z[1]-wing_z[0]]);
         }
         for (z=lock_z) rf_x_bore(-rf_e,lock_y,z,lock_d,w+2*rf_e);
-        for (z=panel_bolt_z) rf_y_bore(w/2,run-rf_e,z,lock_d,t+2*rf_e);
+        for (z=panel_bolt_z) rf_y_bore(w/2,run-rf_e,z,is_undef(panel_bolt_d) ? lock_d : panel_bolt_d,t+2*rf_e);
         for (x=port_x)
             rf_bnc_cut(x,run-rf_e,h/2,bnc_d,bnc_flat,t+2*rf_e);
         if (strain_relief)
@@ -196,10 +201,23 @@ module rf_bulkhead(body, opening, flat, panel_t, before, after, handedness=1, do
     scale([handedness,1,1])
         rf_bnc_cut(0,before-rf_e,0,opening-0.15,max(0,flat-0.075),panel_t+2*rf_e,double_flat);
 }
-module rf_bolt(span,d) {
-    rf_x_bore(-2,0,0,d,span+5);
-    rf_x_bore(-2,0,0,5.5,2,6);
-    rf_x_bore(span,0,0,6.4,2.5,6);
+module rf_reference_nut(af,thickness,d) {
+    difference() {
+        rf_x_bore(0,0,0,af/cos(30),thickness,6);
+        rf_x_bore(-rf_e,0,0,d,thickness+2*rf_e);
+    }
+}
+
+// Illustrative fastener with a recessed driver socket. Assembly reference only.
+module rf_reference_screw(axis,direction,d,length,head,head_h,tapered=false) {
+    rotation = axis=="x" ? [0,90*direction,0] : [-90*direction,0,0];
+    rotate(rotation) {
+        translate([0,0,-rf_e]) cylinder(d=d,h=length+rf_e);
+        difference() {
+            translate([0,0,-head_h]) cylinder(d1=head,d2=tapered ? d : head,h=head_h);
+            translate([0,0,-head_h-rf_e]) cylinder(d=head*0.45,h=head_h*0.55,$fn=6);
+        }
+    }
 }
 
 depth = 169;

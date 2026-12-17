@@ -1,14 +1,10 @@
-import { assemblySource, dimensionSheet, partParameters } from './export.ts'
-import { plan } from './geometry.ts'
+import { assemblySource, dimensionSheet, hardwareList, partParameters } from './export.ts'
+import { cncIntegralEar, plan } from './geometry.ts'
 import { projectProblem } from './io.ts'
 import { GENERATOR } from './model.ts'
 import type { Project } from './model.ts'
 
-const threads = {
-  M3: {pitch:0.5,pilot:2.5},
-  M4: {pitch:0.7,pilot:3.3},
-  M5: {pitch:0.8,pilot:4.2},
-}
+import { earSocketDepth, screwSizes, threadCallout } from './fasteners.ts'
 
 export function cncReviewFiles(p: Project, library: string, stepScript: string, requirements: string): Record<string,string> {
   const problem = projectProblem(p)
@@ -16,18 +12,17 @@ export function cncReviewFiles(p: Project, library: string, stepScript: string, 
   const layout = plan(p)
   if (!layout.canExport) throw new Error('Resolve the fit checks before generating a CNC review package.')
 
-  const leftEar = layout.parts.find(part=>part.export && part.id==='ear-left')
-  const rightEar = layout.parts.find(part=>part.export && (part.id==='ear-right' || part.id==='blanking-panel'))
+  const leftEar = cncIntegralEar(p,'left') ? layout.parts.find(part=>part.export && part.id==='ear-left') : undefined
+  const rightEar = cncIntegralEar(p,'right') ? layout.parts.find(part=>part.export && (part.id==='ear-right' || part.id==='blanking-panel')) : undefined
   // The supplied metal ear option represents an existing part, so it stays separate.
-  const parts = layout.parts.filter(part => part.export && part.module !== 'rf_template' && part.module !== 'rf_ear').map(part => {
+  const parts = layout.parts.filter(part => part.export && part.module !== 'rf_template' && part !== leftEar && part !== rightEar).map(part => {
     const parameters = partParameters(part)
     const ear = part.id === 'outerLeft' ? leftEar : part.id === 'outerRight' ? rightEar : undefined
     const tapped = part.module === 'rf_adapter' && parameters.role === 0 && !ear
     const taps = tapped ? {
-      designation: `${p.hardware.thread} × ${threads[p.hardware.thread].pitch}`,
-      drillDiameter: threads[p.hardware.thread].pilot,
-      modelDepth: p.hardware.retention === 'captive' ? p.hardware.nutDepth + 4
-        : p.hardware.retention === 'insert' ? p.hardware.insertDepth + 1 : 4,
+      designation: threadCallout(p.hardware.thread),
+      drillDiameter: screwSizes[p.hardware.thread].pilot,
+      modelDepth: earSocketDepth(p.hardware),
     } : null
     const adapterOffset = ear ? [part.origin[1] - ear.origin[1], part.origin[2] - ear.origin[2]] : null
     const [dy,dz] = adapterOffset ?? [0,0]
@@ -59,16 +54,16 @@ export function cncReviewFiles(p: Project, library: string, stepScript: string, 
     '## Parts', '',
     '| STEP file | Part | Envelope X × Y × Z (mm) | Notes |', '| --- | --- | --- | --- |',
     ...parts.map(part=>`| ${part.id}.step | ${part.name} | ${part.bounds.map(n=>Number(n.toFixed(2))).join(' × ')} | ${part.taps
-      ? `Reused external ear. Two front blind ${part.taps.designation} thread callouts. STEP shows Ø${part.taps.drillDiameter} × ${part.taps.modelDepth} pilot only.`
+      ? `Separate ear. Two front blind ${part.taps.designation} thread callouts. STEP shows Ø${part.taps.drillDiameter} × ${part.taps.modelDepth} pilot only.`
       : part.integralEar ? 'One solid with rack and chassis clearance holes. Confirm the inside corner radius and screw access.'
       : part.parameters.role === 2 ? 'Blind dovetail undercut. Confirm tool entry, end relief and approach with the shop.'
       : part.module === 'rf_bnc_panel' ? 'Flat bolt-on bulkhead plate. Use the connector’s own nut and verify both-face tool clearance.'
       : part.module === 'rf_rear' ? 'Check tool reach and inside wing radii. Consider a fabricated bracket if required.'
       : 'Check mounting hole locations, finish and edge treatment.'} |`), '',
     '## Differences from the plastic proof', '',
-    '- Generated outer adapters and their rack ears become single brackets with clearance holes. The chassis screws use the receivers’ existing threads. Rack screws use the rack rails or nuts.',
+    '- Generated CNC ears may be integral or separately screwed to the adapters. Separate generated ears are exported as their own solid with mounting holes. Use plate stock or review a sheet metal option for wide ears. The chassis screws use the receivers’ existing threads. Rack screws use the rack rails or nuts.',
     '- The centre lock and optional rear bracket use through bolts and separate nuts.',
-    ...(parts.some(part=>part.taps) ? ['- A reused metal reference ear stays separate. Confirm the front thread class, engagement, bottom clearance and screw lengths with the shop.'] : []),
+    ...(parts.some(part=>part.taps) ? ['- A screwed-on ear stays separate. Confirm the front thread class, engagement, bottom clearance and screw lengths with the shop.'] : []),
     '- CNC reference solids omit the printed web recesses. Cable grooves keep the central rounded section and omit the printed flares. Specify edge relief and verify actual cable clearance.',
     '- The dovetail, bolt pattern and component datums are retained. Resolve tooling radii, internal corners and the tolerance stack together for both halves. Printed fit values are starting geometry only.',
     '- Existing metal reference ears, drilling templates, electronics and fastener envelopes are excluded from the STEP parts.', '',
@@ -82,6 +77,7 @@ export function cncReviewFiles(p: Project, library: string, stepScript: string, 
     'cnc-manifest.json':JSON.stringify({schemaVersion:2,generator:GENERATOR,interfaceVersion:p.interfaceVersion,
       purpose:'cnc-review',units:'mm',parts},null,2)+'\n',
     'project.json':JSON.stringify(p,null,2)+'\n',
+    'hardware.md':hardwareList(p,layout),
     'dimensions.md':dimensionSheet(p,layout).replace('# Assembly dimensions','# Plastic fit proof dimensions'),
     'assembly-reference.scad':assemblySource(p,layout,library),
     'cnc-step.py':stepScript,

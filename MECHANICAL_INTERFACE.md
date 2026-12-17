@@ -15,11 +15,11 @@ RF-DT1 pairs a male rail and female socket along Y. Each adapter attaches to its
 | Height datum | Common chassis bottom, dovetail centred in the configured adapter height |
 | Gap floor | Twice the sum of 2.5 mm groove depth and minimum wall, plus tolerance. Extra material may be needed for channels and receivers. |
 
-The undercut captures vertical and lateral motion along the engagement. The rear M3 bolts resist axial separation and help constrain twist. They use metal washers and locking nuts at accessible end faces. Axial sliding clearance depends on installation space and the equipment surrounds. The rear locking tail is an experimental extension from the mounting plate. Strength and failure modes require bench measurement.
+The undercut captures vertical and lateral motion along the engagement. The rear through bolts resist axial separation and help constrain twist. They use metal washers and locking nuts at accessible end faces. Axial sliding clearance depends on installation space and the equipment surrounds. The rear locking tail is an experimental extension from the mounting plate. Strength and failure modes require bench measurement. The default is M3. When changing the centre thread, regenerate both adapter halves and the optional carrier to match the new clearance bore. The RF-DT1 sliding geometry and lock datums stay the same. Test coupons keep their M3 lock hole.
 
 1. Fit each adapter to its receiver using the existing threads. Set all centre screw heads flush or recessed from the outward face.
 2. Align the rail with the open front end of the socket. Slide the male side rearward until the tail bolt holes align. Do this with both chassis supported at the same height.
-3. Insert the two M3 through bolts, washers and locking nuts. If using the rear joining bracket, slide its wings over the tail and use longer bolts through the bracket and tail. Verify usable thread engagement, torque and tool clearance.
+3. Insert the two through bolts, washers and locking nuts. If using the rear joining bracket, slide its wings over the tail and use longer bolts through the bracket and tail. Verify usable thread engagement, torque and tool clearance.
 4. To service, support both receivers, remove the two screws and slide the male half toward the front. Remove rack ears and withdraw the assembly first if there is insufficient room in the rack.
 
 ## Design choices

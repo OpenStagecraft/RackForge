@@ -11,12 +11,12 @@ import { library } from './fixture.mjs'
 const cadPackage = p => cncReviewFiles(p,library,'','')
 const manifest = p => JSON.parse(cadPackage(p)['cnc-manifest.json'])
 const withTargets = (id,left,right) => ({...createPreset(id),antennaTargets:{left,right}})
-const projected = (layout,part) => layout.parts.filter(entry=>entry.id.startsWith(part) && entry.id!=='rear-bnc-panel')
+const projected = (layout,part) => layout.parts.filter(entry=>entry.id.startsWith(part) && entry.id!=='rear-bnc-panel' && entry.module!=='rf_reference_screw')
 
 test('every preset is a CNC layout with the intended width allowance and solid count', () => {
   const expected = {
-    custom:[217,449,2], 'samson-cnc':[448,449,4], mixed:[445.7,449,4],
-    shure:[427.7,449,4], single:[217,449,2], 'compact-single':[217,220,2],
+    custom:[217,449,4], 'samson-cnc':[448,449,4], mixed:[445.7,449,4],
+    shure:[427.7,449,4], single:[217,449,4], 'compact-single':[217,220,2],
   }
   for (const item of presets) {
     const p = createPreset(item.id)
@@ -28,7 +28,8 @@ test('every preset is a CNC layout with the intended width allowance and solid c
     assert.equal(p.rack.usableWidth,usable,item.id)
     assert.ok(usable-width>=p.rack.installX,item.id)
     assert.equal(manifest(p).parts.length,parts,item.id)
-    assert.ok(manifest(p).parts.every(part=>!part.taps),item.id)
+    const adapters = manifest(p).parts.filter(part=>part.id.startsWith('outer'))
+    assert.equal(adapters.filter(part=>part.taps).length,['custom','single'].includes(item.id) ? 2 : 0,item.id)
   }
 })
 

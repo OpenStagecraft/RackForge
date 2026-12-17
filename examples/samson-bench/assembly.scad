@@ -139,7 +139,7 @@ module rf_bnc_cut(x,y,z,d,flat,length,double_flat=false) {
 }
 
 module rf_ear(w,h,t,setback,adapter_w,boss_x,ear_z,ear_d,head_d,head_depth,
-    rail_x,rail_spacing,rail_d,bnc_x,bnc_d,bnc_flat,channel_z,channel_w,channel_d) {
+    rail_x,rail_spacing,rail_d,bnc_x,bnc_d,bnc_flat,channel_z,channel_w,channel_d,rail_travel=0,head_angle=0) {
     difference() {
         union() {
             cube([w,t,h]);
@@ -148,16 +148,21 @@ module rf_ear(w,h,t,setback,adapter_w,boss_x,ear_z,ear_d,head_d,head_depth,
         }
         for (z=ear_z) {
             rf_y_bore(boss_x,-rf_e,z,ear_d,setback+2*rf_e);
-            if (head_depth > 0) rf_y_bore(boss_x,-rf_e,z,head_d,head_depth+rf_e);
+            if (head_depth > 0)
+                if (head_angle > 0)
+                    translate([boss_x,-rf_e,z]) rotate([-90,0,0])
+                        cylinder(d1=head_d+2*rf_e*tan(head_angle/2),d2=ear_d,h=head_depth+rf_e);
+                else rf_y_bore(boss_x,-rf_e,z,head_d,head_depth+rf_e);
         }
         for (z=[h/2-rail_spacing/2,h/2+rail_spacing/2])
-            rf_y_bore(rail_x,-rf_e,z,rail_d,t+2*rf_e);
+            hull() for (dx=[-rail_travel/2,rail_travel/2])
+                rf_y_bore(rail_x+dx,-rf_e,z,rail_d,t+2*rf_e);
         if (!is_undef(bnc_x)) rf_bnc_cut(bnc_x,-rf_e,h/2,bnc_d,bnc_flat,t+2*rf_e);
         for (z=channel_z) rf_channel(z,channel_d,channel_w,setback);
     }
 }
 
-module rf_rear(w,h,t,run,centre,wing,wing_z,lock_y,lock_z,lock_d,port_x,bnc_d,bnc_flat,strain_relief,panel_bolt_z=[]) {
+module rf_rear(w,h,t,run,centre,wing,wing_z,lock_y,lock_z,lock_d,port_x,bnc_d,bnc_flat,strain_relief,panel_bolt_z=[],panel_bolt_d=undef) {
     difference() {
         union() {
             translate([0,run,0]) cube([w,t,h]);
@@ -165,7 +170,7 @@ module rf_rear(w,h,t,run,centre,wing,wing_z,lock_y,lock_z,lock_d,port_x,bnc_d,bn
                 translate([x,0,wing_z[0]]) cube([wing,run+rf_e,wing_z[1]-wing_z[0]]);
         }
         for (z=lock_z) rf_x_bore(-rf_e,lock_y,z,lock_d,w+2*rf_e);
-        for (z=panel_bolt_z) rf_y_bore(w/2,run-rf_e,z,lock_d,t+2*rf_e);
+        for (z=panel_bolt_z) rf_y_bore(w/2,run-rf_e,z,is_undef(panel_bolt_d) ? lock_d : panel_bolt_d,t+2*rf_e);
         for (x=port_x)
             rf_bnc_cut(x,run-rf_e,h/2,bnc_d,bnc_flat,t+2*rf_e);
         if (strain_relief)
@@ -207,10 +212,23 @@ module rf_bulkhead(body, opening, flat, panel_t, before, after, handedness=1, do
     scale([handedness,1,1])
         rf_bnc_cut(0,before-rf_e,0,opening-0.15,max(0,flat-0.075),panel_t+2*rf_e,double_flat);
 }
-module rf_bolt(span,d) {
-    rf_x_bore(-2,0,0,d,span+5);
-    rf_x_bore(-2,0,0,5.5,2,6);
-    rf_x_bore(span,0,0,6.4,2.5,6);
+module rf_reference_nut(af,thickness,d) {
+    difference() {
+        rf_x_bore(0,0,0,af/cos(30),thickness,6);
+        rf_x_bore(-rf_e,0,0,d,thickness+2*rf_e);
+    }
+}
+
+// Illustrative fastener with a recessed driver socket. Assembly reference only.
+module rf_reference_screw(axis,direction,d,length,head,head_h,tapered=false) {
+    rotation = axis=="x" ? [0,90*direction,0] : [-90*direction,0,0];
+    rotate(rotation) {
+        translate([0,0,-rf_e]) cylinder(d=d,h=length+rf_e);
+        difference() {
+            translate([0,0,-head_h]) cylinder(d1=head,d2=tapered ? d : head,h=head_h);
+            translate([0,0,-head_h-rf_e]) cylinder(d=head*0.45,h=head_h*0.55,$fn=6);
+        }
+    }
 }
 
 // Samson Synth 7 UR7
@@ -225,11 +243,31 @@ color([0.2, 0.65, 0.77]) translate([-6.85, 6, 0.1]) rf_adapter(6.7, 205, 38, 1, 
 color([0.2, 0.65, 0.77]) translate([6.85, 6, 0.1]) mirror([1, 0, 0]) rf_adapter(6.7, 205, 38, 2, 0.3, 101, 197, [13, 25], 3.4, [2.5, 5, 10, 3], [], [], 3.4, 3, 1.6, false, [12.73, 30.73], 3.3, "captive", 5.7, 2.7, 0, 4.2, 5);
 // Right outer adapter
 color([0.2, 0.65, 0.77]) translate([221.85, 6, 0.1]) rf_adapter(10, 189, 38, 0, 0.3, 101, 197, [13, 25], 3.4, [2.5, 5, 10, 3], [], [], 3.4, 3, 1.6, false, [12.73, 30.73], 3.3, "captive", 5.7, 2.7, 0, 4.2, 5);
+// Left rack ear rack screw reference
+color([0.68, 0.73, 0.78]) translate([-241, 0, 5.955]) rf_reference_screw("y", 1, 6, 12, 10.8, 2.8, false);
+// Left rack ear rack screw reference
+color([0.68, 0.73, 0.78]) translate([-241, 0, 37.705]) rf_reference_screw("y", 1, 6, 12, 10.8, 2.8, false);
+// Left rack ear attachment screw reference
+color([0.68, 0.73, 0.78]) translate([-226.85, 0, 12.83]) rf_reference_screw("y", 1, 3, 12, 6, 3, false);
+// Left rack ear attachment screw reference
+color([0.68, 0.73, 0.78]) translate([-226.85, 0, 30.83]) rf_reference_screw("y", 1, 3, 12, 6, 3, false);
 // Left rack ear
-color([0.2, 0.65, 0.77]) translate([-221.85, 0, 0]) mirror([1, 0, 0]) rf_ear(28.15, 43.66, 6, 6, 10, 5, [12.83, 30.83], 3.3, 6, 0, 19.15, 31.75, 7.2, undef, 13, 0, [], 3.4, 3);
+color([0.2, 0.65, 0.77]) translate([-221.85, 0, 0]) mirror([1, 0, 0]) rf_ear(28.15, 43.66, 6, 6, 10, 5, [12.83, 30.83], 3.3, 6, 0, 19.15, 31.75, 7.2, undef, 13, 0, [], 3.4, 3, 2, 0);
+// Right rack ear rack screw reference
+color([0.68, 0.73, 0.78]) translate([241, 0, 5.955]) rf_reference_screw("y", 1, 6, 12, 10.8, 2.8, false);
+// Right rack ear rack screw reference
+color([0.68, 0.73, 0.78]) translate([241, 0, 37.705]) rf_reference_screw("y", 1, 6, 12, 10.8, 2.8, false);
+// Right rack ear attachment screw reference
+color([0.68, 0.73, 0.78]) translate([226.85, 0, 12.83]) rf_reference_screw("y", 1, 3, 12, 6, 3, false);
+// Right rack ear attachment screw reference
+color([0.68, 0.73, 0.78]) translate([226.85, 0, 30.83]) rf_reference_screw("y", 1, 3, 12, 6, 3, false);
 // Right rack ear
-color([0.2, 0.65, 0.77]) translate([221.85, 0, 0]) rf_ear(28.15, 43.66, 6, 6, 10, 5, [12.83, 30.83], 3.3, 6, 0, 19.15, 31.75, 7.2, undef, 13, 0, [], 3.4, 3);
+color([0.2, 0.65, 0.77]) translate([221.85, 0, 0]) rf_ear(28.15, 43.66, 6, 6, 10, 5, [12.83, 30.83], 3.3, 6, 0, 19.15, 31.75, 7.2, undef, 13, 0, [], 3.4, 3, 2, 0);
 // Centre M3 through bolt
-color([0.68, 0.73, 0.78]) translate([-6.85, 203, 13.1]) rf_bolt(13.7, 3);
+color([0.68, 0.73, 0.78]) translate([-6.85, 203, 13.1]) rf_reference_screw("x", 1, 3, 20, 6, 3, false);
+// Centre M3 nut
+color([0.68, 0.73, 0.78]) translate([6.85, 203, 13.1]) rf_reference_nut(5.7, 2.7, 3);
 // Centre M3 through bolt
-color([0.68, 0.73, 0.78]) translate([-6.85, 203, 25.1]) rf_bolt(13.7, 3);
+color([0.68, 0.73, 0.78]) translate([-6.85, 203, 25.1]) rf_reference_screw("x", 1, 3, 20, 6, 3, false);
+// Centre M3 nut
+color([0.68, 0.73, 0.78]) translate([6.85, 203, 25.1]) rf_reference_nut(5.7, 2.7, 3);

@@ -4,7 +4,10 @@ import { createRoot } from 'react-dom/client'
 import { adapterIds, customProfile, GENERATOR, rackEnvelope, rackSizeOf, threadHardware } from '../core/model.ts'
 import type { AdapterId, Hole, Profile, Project, RackSize } from '../core/model.ts'
 import { projectProblem, readProfile, readProject } from '../core/io.ts'
-import { integralEar, plan } from '../core/geometry.ts'
+import { integralEar, plan, rackSlotTravel, wideEarThreshold } from '../core/geometry.ts'
+import type { FastenerFit } from '../core/geometry.ts'
+import { earSeat, interconnect, screwLengthLabel, screwLengths, screwSizes, threadCallout } from '../core/fasteners.ts'
+import type { ScrewThread } from '../core/fasteners.ts'
 import { nativeAntenna } from '../core/antenna.ts'
 import { createPreset, presetProfiles, presets } from '../core/presets.ts'
 import { fitReceiverGeometry, selectReceiver, suggestBenchFit } from '../core/fit.ts'
@@ -48,6 +51,22 @@ function Select({label,value,onChange,options}: {label:string;value:string;onCha
     {options.map(([key,title])=><option key={key} value={key}>{title}</option>)}
   </select></label>
 }
+const threadOptions: [string,string][] = (Object.keys(screwSizes) as ScrewThread[]).map(thread=>
+  [thread,threadCallout(thread)+(thread==='M3' ? ' (default)' : '')])
+
+function ScrewLength({label,fit,onChange}: {label:string;fit:FastenerFit;onChange:(length:number|undefined)=>void}) {
+  const lengths = screwLengths(fit.thread)
+  if (fit.selected !== undefined && !lengths.some(option=>option.mm===fit.selected)) {
+    lengths.push({mm:fit.selected,label:screwLengthLabel(fit.thread,fit.selected)})
+  }
+  const automatic = fit.recommended === undefined ? 'Automatic · verify a custom length'
+    : 'Automatic · '+screwLengthLabel(fit.thread,fit.recommended)
+  return <Select label={label} value={fit.selected===undefined ? '' : String(fit.selected)}
+    onChange={v=>onChange(v==='' ? undefined : Number(v))}
+    options={ [['',automatic],...lengths.map(({mm,label}):[string,string]=>
+      [String(mm),label+(mm<fit.minimum-1e-7 || mm>fit.maximum+1e-7 ? ' · outside fit' : '')])] }/>
+}
+
 function Toggle({children,checked,change,disabled=false}: {children:ReactNode;checked:boolean;change:(value:boolean)=>void;disabled?:boolean}) {
   return <label className="toggle"><input type="checkbox" checked={checked} disabled={disabled} onChange={e=>change(e.target.checked)}/>{children}</label>
 }
@@ -267,6 +286,7 @@ function App() {
               ['unitHeight','Usable rack height'],['panelHeight','Rack flange height'],['railHoleSpacing','Vertical hole spacing'],
               ['railHoleDiameter','Rail hole diameter'],['installX','Width clearance budget'],['installZ','Height clearance budget'],
             ] as const).map(([key,label])=>field(label+' (mm)',p.rack[key],(d,v)=>{d.rack[key]=v}))}
+            {field('Rack slot left/right travel (mm)',rackSlotTravel(p.rack),(d,v)=>{d.rack.railSlotTravel=v})}
             <Numeric label="Rack depth (mm)" nullable value={p.rack.depth} onChange={v=>editable(d=>{d.rack.depth=v})}/>
             {field('Horizontal offset (mm)',p.offsetX,(d,v)=>{d.offsetX=v})}
             {field('Device setback (mm)',p.frontSetback,(d,v)=>{d.frontSetback=v})}
@@ -279,24 +299,23 @@ function App() {
             {p.right && field('Centre assembly width (mm)',p.centreWidth,(d,v)=>{d.centreWidth=v})}
             {p.right && field('Dovetail fit (mm)',p.tolerance,(d,v)=>{d.tolerance=v})}
             {field('Adapter height (mm)',p.adapterHeight,(d,v)=>{d.adapterHeight=v})}
-            {separateEars && <>
-              <Select label="Ear thread" value={p.hardware.thread} onChange={v=>editable(d=>{d.hardware=threadHardware(v as Project['hardware']['thread'])})}
-                options={ [['M3','M3'],['M4','M4'],['M5','M5']] }/>
-              <Select label="Ear retention" value={p.hardware.retention} onChange={v=>editable(d=>{d.hardware.retention=v as Project['hardware']['retention']})}
-                options={ [['captive','Side-loaded hex nut'],['insert','Heat set insert'],['metal','Custom metal hardware pilot']] }/>
-              {([
-                ['clearance','Screw clearance'],['nutAF','Nut across flats'],['nutDepth','Nut thickness'],['headDiameter','Head diameter'],
-                ['headDepth','Head recess depth'],['insertDiameter','Insert bore diameter'],['insertDepth','Insert seat depth'],
-              ] as const).map(([key,label])=>field(label+' (mm)',p.hardware[key],(d,v)=>{d.hardware[key]=v}))}
-              <Select label="Nut rotation" value={String(p.hardware.nutAngle)} onChange={v=>editable(d=>{d.hardware.nutAngle=v==='30'?30:0})} options={ [['0','0°'],['30','30°']] }/>
-            </>}
             {(['leftEar','rightEar'] as const).map((key,index)=><fieldset key={key}>
               <legend>{key==='leftEar'?'Left ear':p.right?'Right ear':'Blanking panel'}</legend>
               <Select label="Construction" value={p[key].kind} onChange={v=>setProject(old=>{
                 const next = {...old,[key]:{...old[key],kind:v as 'printed'|'metal'}}
                 return autoFit ? fitReceiverGeometry(next) : next
               })}
-                options={ [['printed',p.fabrication==='cnc' ? 'Generated integral flange' : 'Printed part'],['metal','Reuse separate metal ear']] }/>
+                options={ [['printed',p.fabrication==='cnc' ? 'Generated CNC ear' : 'Printed part'],['metal','Reuse separate metal ear']] }/>
+              {p.fabrication==='cnc' && p[key].kind==='printed' && <>
+                <Select label={index===0 ? 'Left ear attachment' : 'Right ear attachment'} value={p[key].attachment ?? 'auto'}
+                  options={ [['auto','Automatic'],['screwed','Screwed together'],['integral','One piece']] }
+                  onChange={v=>setProject(old=>{
+                    const next = {...old,[key]:{...old[key],attachment:v as Project['leftEar']['attachment']}}
+                    return autoFit ? fitReceiverGeometry(next) : next
+                  })}/>
+                <p className="micro">{mm(layout.earWidths[index])} wide. {integralEar(p,index===0 ? 'left' : 'right') ? 'One piece' : 'Screwed together'}.
+                  Automatic uses separate ears at {mm(wideEarThreshold)} or wider.</p>
+              </>}
               {field('Flange thickness (mm)',p[key].thickness,(d,v)=>{d[key].thickness=v})}
               <Toggle checked={p[key].frontBnc} change={v=>editable(d=>{d[key].frontBnc=v})}
                 disabled={!p[key].frontBnc && !layout.frontBncAvailable[index]}>Front BNC port</Toggle>
@@ -304,6 +323,54 @@ function App() {
             </fieldset>)}
           </div>
         </Settings>
+        {(separateEars || p.right) && <Settings title="Joining screws">
+          <p className="micro">For RackForge parts. Rack fasteners match your rails. Receiver screws match your device.</p>
+          <div className="fields">
+            {separateEars && <fieldset>
+              <legend>Separate rack ears to adapters</legend>
+              <Select label="Ear thread" value={p.hardware.thread} options={threadOptions} onChange={v=>setProject(old=>{
+                const hardware = {...threadHardware(v as ScrewThread),retention:old.hardware.retention,headStyle:old.hardware.headStyle}
+                if (hardware.headStyle==='countersunk') hardware.headDiameter=screwSizes[hardware.thread].flatHead
+                const next = {...old,hardware}
+                return autoFit ? fitReceiverGeometry(next) : next
+              })}/>
+              <Select label="Ear screw head" value={p.hardware.headStyle ?? 'socket'} onChange={v=>setProject(old=>{
+                const headStyle = v==='countersunk' ? 'countersunk' as const : 'socket' as const
+                const spec = screwSizes[old.hardware.thread]
+                const next = {...old,hardware:{...old.hardware,headStyle,headDiameter:headStyle==='countersunk' ? spec.flatHead : spec.head}}
+                return autoFit ? fitReceiverGeometry(next) : next
+              })} options={ [['socket','Socket head · flat bearing face'],['countersunk','Flush flat head · beveled']] }/>
+              {layout.joiningScrews.ear && <ScrewLength label={p.hardware.headStyle==='countersunk' ? 'Ear screw overall length' : 'Ear screw length under head'}
+                fit={layout.joiningScrews.ear} onChange={v=>editable(d=>{if (v===undefined) delete d.hardware.length; else d.hardware.length=v})}/>}
+              {p.hardware.headStyle==='countersunk' && <p className="micro">{earSeat(p.hardware).angle}° included angle. Verify against the chosen screw drawing.</p>}
+              {p.fabrication==='cnc' && <p className="micro">The CNC adapter receives a blind tapped hole. The retention options below apply to the plastic proof.</p>}
+              <Select label="Ear retention" value={p.hardware.retention} onChange={v=>editable(d=>{d.hardware.retention=v as Project['hardware']['retention']})}
+                options={ [['captive','Side-loaded hex nut'],['insert','Heat set insert'],['metal','Custom metal hardware pilot']] }/>
+              {([
+                ['clearance','Screw clearance'],['nutAF','Nut across flats'],['nutDepth','Nut thickness'],['headDiameter','Head diameter'],
+                ['headDepth','Head recess depth'],['insertDiameter','Insert bore diameter'],['insertDepth','Insert seat depth'],
+              ] as const).filter(([key])=>key!=='headDepth' || p.hardware.headStyle!=='countersunk')
+                .map(([key,label])=>field(label+' (mm)',p.hardware[key],(d,v)=>{d.hardware[key]=v}))}
+              <Select label="Nut rotation" value={String(p.hardware.nutAngle)} onChange={v=>editable(d=>{d.hardware.nutAngle=v==='30'?30:0})} options={ [['0','0°'],['30','30°']] }/>
+            </fieldset>}
+            {p.right && (['centre','rear'] as const).map(kind=>{
+              const name = kind==='centre' ? 'Centre lock' : 'Rear plate'
+              const fit = layout.joiningScrews[kind]
+              if (!fit) return null
+              return <fieldset key={kind}>
+                <legend>{name}</legend>
+                <Select label={name+' thread'} value={fit.thread} options={threadOptions} onChange={v=>setProject(old=>{
+                  const next = {...old,fasteners:{...old.fasteners,[kind]:{thread:v as ScrewThread}}}
+                  return autoFit ? fitReceiverGeometry(next) : next
+                })}/>
+                <ScrewLength label={name+' screw length under head'} fit={fit} onChange={v=>editable(d=>{
+                  d.fasteners = {...d.fasteners,[kind]:{thread:interconnect(d,kind).thread,...(v===undefined ? {} : {length:v})}}
+                })}/>
+                <p className="micro">Socket head with matching washers and nuts.</p>
+              </fieldset>
+            })}
+          </div>
+        </Settings>}
         {adapterIds.filter(key=>p.right || !key.startsWith('inner')).map(adapterControls)}
         <Settings title="Rear bracket and RF clearances">
           {!p.rear.enabled && layout.parts.some(part=>part.id==='rear-bracket') &&

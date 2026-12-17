@@ -1,9 +1,10 @@
 import { strToU8, zipSync } from 'fflate'
-import { designWall, integralEar, joint, plan } from './geometry.ts'
-import type { Layout, Part, Value } from './geometry.ts'
+import { designWall, integralEar, joint, plan, rackSlotTravel } from './geometry.ts'
+import type { FastenerFit, Layout, Part, Value } from './geometry.ts'
 import { GENERATOR, INTERFACE } from './model.ts'
 import type { Project } from './model.ts'
 import { projectProblem } from './io.ts'
+import { earScrewRange, headAngle, screwLengthLabel, suggestedLength, threadCallout } from './fasteners.ts'
 
 const colors = {device: [0.22,0.26,0.32], printed: [0.2,0.65,0.77], metal: [0.68,0.73,0.78], rf: [0.92,0.46,0.18]}
 function scad(value: Value): string {
@@ -38,9 +39,9 @@ const parameters: Record<string, string[]> = {
     'retention','nut_af','nut_depth','nut_angle','insert_diameter','insert_depth'],
   rf_ear: ['width','height','thickness','setback','adapter_width','boss_x','bolt_z','ear_diameter',
     'head_diameter','head_depth','rail_x','rail_spacing','rail_diameter','bnc_x','bnc_diameter','bnc_flat',
-    'channel_z','channel_width','channel_depth'],
+    'channel_z','channel_width','channel_depth','rail_travel','head_angle'],
   rf_rear: ['width','height','thickness','run','centre_width','wing','wing_z','lock_y','lock_z','lock_diameter',
-    'port_x','bnc_diameter','bnc_flat','strain_relief','panel_bolt_z'],
+    'port_x','bnc_diameter','bnc_flat','strain_relief','panel_bolt_z','panel_bolt_diameter'],
   rf_bnc_panel: ['width','height','thickness','bolt_z','bolt_diameter','port_x','bnc_diameter','bnc_flat','double_flat','strain_relief'],
   rf_template: ['depth','height','holes'],
 }
@@ -81,23 +82,30 @@ export function hardwareList(p: Project, layout: Layout): string {
   const ears = p.hardware
   const earScrews = 2 * (['left','right'] as const).filter(side=>!integralEar(p,side)).length
   const channelCount = layout.parts.filter(part => part.module === 'rf_cable').length
-  const rearPanel = layout.parts.find(part=>part.module==='rf_bnc_panel')
-  const rearCarrier = layout.parts.find(part=>part.id==='rear-bracket')
   const bncCount = layout.parts.filter(part => part.module === 'rf_bulkhead').length
-  const lock = layout.parts.find(part=>part.module==='rf_bolt')
-  const minimumLockLength = Math.ceil(Number(lock?.args[0] ?? p.centreWidth) + 5)
+  const {ear,centre,rear} = layout.joiningScrews
+  const callout = (fit:FastenerFit) => {
+    const length = fit.selected ?? fit.recommended
+    return threadCallout(fit.thread) + (length === undefined ? ' (length to verify)' : ' by '+screwLengthLabel(fit.thread,length))
+  }
+  const head = ears.headStyle === 'countersunk'
+    ? `${headAngle(ears.thread)}° countersunk flat-head, overall length`
+    : 'socket-head, length under head'
+  const proofRange = earScrewRange(ears,p.frontSetback,false)
+  const proofLength = suggestedLength(ears.thread,proofRange.minimum,proofRange.maximum)
   const lines = [
     '# Hardware and assembly notes', '',
     `RackForge ${GENERATOR}, ${p.interfaceVersion}, ${p.print.material}, ${p.print.nozzle} mm nozzle.`, '',
-    '- Four rack screws and matching washers/cage nuts for your rails.',
-    ...(earScrews ? [
-      `- ${earScrews === 4 ? 'Four' : 'Two'} ${ears.thread} ear screws. Check installed ear setback, recess, thread reach and protrusion.`,
-      ears.retention === 'captive' ? `- ${earScrews === 4 ? 'Four' : 'Two'} metal ${ears.thread} nuts. Check actual across flats and thickness against the pockets.`
+    `- Four rack screws and matching washers or cage nuts for your rails. Rack slots add ${rackSlotTravel(p.rack)} mm total left/right travel around each ${p.rack.railHoleDiameter} mm clearance opening. Use washers or heads that fully bridge the slots.`,
+    ...(earScrews && ear ? [
+      `- ${earScrews === 4 ? 'Four' : 'Two'} ear screws, ${callout(ear)} (${head}). Check installed ear setback, recess, thread reach and protrusion.`,
+      p.fabrication === 'cnc' ? `- Have the shop specify and cut the matching blind threads for separate CNC ears. Confirm full thread depth and bottom clearance. For a plastic proof with the configured ear retention, ${proofLength === undefined ? 'measure the retention stack and specify a separate screw length' : 'start with '+screwLengthLabel(ears.thread,proofLength)+' and confirm retention fit'}.`
+        : ears.retention === 'captive' ? `- ${earScrews === 4 ? 'Four' : 'Two'} metal ${ears.thread} nuts. Check actual across flats and thickness against the pockets.`
         : ears.retention === 'insert' ? `- ${earScrews === 4 ? 'Four' : 'Two'} ${ears.thread} heat set inserts of the selected diameter and length.`
         : '- Fabricate or select the metal ear retention hardware before printing. The SCAD body includes pilot bores only.',
     ] : ['- The integral outer brackets use the receiver hardware and rack screws.']),
-    ...(p.right ? [`- Two M3 centre through bolts (at least ${minimumLockLength} mm under head at the assumed washer/nut stack), four washers and two metal locking nuts. Check service clearance at the rear tail.`] : []),
-    ...(rearPanel && rearCarrier ? [`- Two M3 panel attachment screws, washers and nuts. Allow at least ${Math.ceil(rearPanel.size[1]+Number(rearCarrier.args[2])+5)} mm under head for the plate, carrier and an initial washer/nut stack. Verify with the selected hardware.`,
+    ...(centre ? [`- Two ${callout(centre)} socket-head centre through screws (length under head), four washers and two matching locking nuts. Check service clearance at the rear tail.`] : []),
+    ...(rear ? [`- Two ${callout(rear)} socket-head rear plate screws (length under head), four washers and two matching nuts. Verify the stack with the selected hardware.`,
       '- Secure the BNC bulkheads with their own panel nuts before fastening the plate to the carrier. Keep the inboard plugs and both tool paths accessible.'] : []),
     ...(bncCount ? [`- ${bncCount} 50 ohm BNC bulkhead connectors. Confirm flats, nut wrench access, maximum panel thickness and cable projections against the datasheet.`] : []),
     ...(channelCount ? [`- ${channelCount} RG316 cables in the selected channels. Choose cable and connector lengths after checking routes and bend radii.`] : []),

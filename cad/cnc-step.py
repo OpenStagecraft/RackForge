@@ -2,6 +2,7 @@
 """Build exact solid STEP review models from a RackForge CNC manifest."""
 import argparse
 import json
+from math import radians, tan
 import re
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -91,9 +92,23 @@ def ear(p, _, *, separate=True, cut_channels=True):
         for z in p["bolt_z"]:
             shape = shape.cut(bore(p["ear_diameter"], setback + 2 * E, p["boss_x"], -E, z, Y))
             if p["head_depth"]:
-                shape = shape.cut(bore(p["head_diameter"], p["head_depth"] + E, p["boss_x"], -E, z, Y))
+                head_angle = p.get("head_angle", 0)
+                if head_angle:
+                    mouth = p["head_diameter"] / 2 + E * tan(radians(head_angle / 2))
+                    cutter = cq.Solid.makeCone(mouth, p["ear_diameter"] / 2, p["head_depth"] + E,
+                                               cq.Vector(p["boss_x"], -E, z), Y)
+                else:
+                    cutter = bore(p["head_diameter"], p["head_depth"] + E, p["boss_x"], -E, z, Y)
+                shape = shape.cut(cutter)
+    travel = p.get("rail_travel",0)
     for z in [h / 2 - p["rail_spacing"] / 2, h / 2 + p["rail_spacing"] / 2]:
-        shape = shape.cut(bore(p["rail_diameter"], t + 2 * E, p["rail_x"], -E, z, Y))
+        x = p["rail_x"]
+        diameter = p["rail_diameter"]
+        slot = bore(diameter, t + 2 * E, x - travel / 2, -E, z, Y)
+        if travel:
+            slot = slot.fuse(bore(diameter, t + 2 * E, x + travel / 2, -E, z, Y),
+                             box(travel, t + 2 * E, diameter, x - travel / 2, -E, z - diameter / 2))
+        shape = shape.cut(slot)
     if p["bnc_x"] is not None:
         shape = cut_bnc(shape, p["bnc_x"], -E, h / 2, p["bnc_diameter"], p["bnc_flat"], t + 2 * E)
     if cut_channels:
@@ -112,7 +127,7 @@ def rear(p, _):
     for z in p["lock_z"]:
         shape = shape.cut(bore(p["lock_diameter"], w + 2 * E, -E, p["lock_y"], z, X))
     for z in p.get("panel_bolt_z", []):
-        shape = shape.cut(bore(p["lock_diameter"], t + 2 * E, w / 2, run - E, z, Y))
+        shape = shape.cut(bore(p.get("panel_bolt_diameter", p["lock_diameter"]), t + 2 * E, w / 2, run - E, z, Y))
     for x in p["port_x"]:
         shape = cut_bnc(shape, x, run - E, h / 2, p["bnc_diameter"], p["bnc_flat"], t + 2 * E)
     if p["strain_relief"]:

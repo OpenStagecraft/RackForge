@@ -2,6 +2,8 @@ import { adapterFeatures, adapterIds, INTERFACE } from './model.ts'
 import type { AdapterId, Ear, Hole, Profile, Project, Vec } from './model.ts'
 import { needsCentreAntennaChannel, resolveAntennaRouting } from './antenna.ts'
 import type { AntennaRoute } from './antenna.ts'
+import { earSeat, earScrewRange, earSocketDepth, interconnect, screwSizes, suggestedLength, throughMinimum } from './fasteners.ts'
+import type { ScrewThread } from './fasteners.ts'
 
 export const joint = {
   rise: 2.5, root: 5, crown: 10, railStart: 3, rearPad: 16, lockDiameter: 3.4, lockOffset: 6,
@@ -10,13 +12,17 @@ export type Severity = 'error' | 'warning' | 'unverified'
 export type Issue = {severity: Severity; code: string; message: string}
 export type Kind = 'device' | 'printed' | 'metal' | 'rf'
 export type Value = number | boolean | string | null | Value[]
+export type Fastener = {axis: 'x'|'y'; direction: 1|-1; diameter: number; length: number; head: number; headHeight: number; tapered?: boolean}
 export type Part = {
   id: string; name: string; kind: Kind; module: string; args: Value[]
   origin: Vec; size: Vec; sign?: 1 | -1; export?: boolean
+  fastener?: Fastener; faceHoles?: {x:number; z:number; diameter:number; travel:number; depth:number; seat?:{depth:number; diameter:number; tapered:boolean}}[]; attachedTo?: string
 }
+export type FastenerFit = {thread:ScrewThread; minimum:number; maximum:number; recommended?:number; selected?:number}
 export type Layout = {
   parts: Part[]; issues: Issue[]; occupied: number; remaining: number; leftClear: number; rightClear: number
   earWidths: [number, number]; frontBncAvailable: [boolean, boolean]
+  joiningScrews: Partial<Record<'ear'|'centre'|'rear',FastenerFit>>
   centreHalf: number; height: number; canExport: boolean; antennaRoutes?: AntennaRoute[]
 }
 export function holeValues(holes: Hole[]): Value[] {
@@ -32,8 +38,27 @@ function earHardwareEnvelope(hw: Project['hardware']) {
   return {pocketWidth, projectedHead: Math.max(hw.headDiameter, hw.clearance)}
 }
 
+export const wideEarThreshold = 60
+
+export function rackSlotTravel(rack: Project['rack']) {
+  return rack.railSlotTravel ?? 2
+}
+
+export function earSpans(p: Project): [number,number] {
+  const occupied = p.left.chassis.width + (p.right?.chassis.width ?? 0) + p.leftOuter + p.rightOuter + (p.right ? p.centreWidth : 0)
+  const halfGap = (p.rack.panelWidth - occupied)/2
+  return [halfGap+p.leftOuter+p.offsetX,halfGap+p.rightOuter-p.offsetX]
+}
+
+export function cncIntegralEar(p: Project, side: 'left' | 'right') {
+  const ear = side === 'left' ? p.leftEar : p.rightEar
+  if (ear.kind === 'metal' || ear.attachment === 'screwed') return false
+  if (ear.attachment === 'integral') return true
+  return earSpans(p)[side === 'left' ? 0 : 1] < wideEarThreshold
+}
+
 export function integralEar(p: Project, side: 'left' | 'right') {
-  return p.fabrication === 'cnc' && (side === 'left' ? p.leftEar : p.rightEar).kind === 'printed'
+  return p.fabrication === 'cnc' && cncIntegralEar(p,side)
 }
 
 export function designWall(p: Project) {
@@ -57,7 +82,7 @@ export function minimumAdapterWidths(p: Project) {
   const {pocketWidth,projectedHead} = earHardwareEnvelope(p.hardware)
   const separate = Math.max(pocketWidth,projectedHead) + 2 * p.print.wall
   const wall = designWall(p)
-  const half = Math.max(joint.rise + wall, wall + joint.lockDiameter / 2,
+  const half = Math.max(joint.rise + wall, wall + interconnect(p,'centre').clearance / 2,
     featureThickness(p,'innerLeft',wall),featureThickness(p,'innerRight',wall))
   return {
     left: Math.max(integralEar(p,'left') ? 5 : separate,featureThickness(p,'outerLeft',earWall(p,'left'))),
@@ -88,9 +113,35 @@ function planGeometry(p: Project): Layout {
   const error = (code: string, message: string) => add('error', code, message)
   const uncertain = (code: string, message: string) => add('unverified', code, message)
   const warn = (code: string, message: string) => add('warning', code, message)
+  function screw(id: string, name: string, origin: Vec, fastener: Fastener, attachedTo: string) {
+    const {axis,direction,diameter,length,head,headHeight,tapered=false} = fastener
+    const span = length+headHeight
+    parts.push({id,name,origin,kind:'metal',module:'rf_reference_screw',
+      args:[axis,direction,diameter,length,head,headHeight,tapered],
+      size:axis==='x' ? [span,head,head] : [head,span,head], fastener,attachedTo})
+  }
   const {rack, left, right, hardware: hw, bnc, print, channel} = p
   const wall = designWall(p)
+  const centreScrew = interconnect(p,'centre')
+  const rearScrew = interconnect(p,'rear')
+  const lockDiameter = centreScrew.clearance
+  const seat = earSeat(hw)
+  const joiningScrews: Layout['joiningScrews'] = {}
+  function sizeScrew(kind: keyof Layout['joiningScrews'], label:string, thread:ScrewThread, minimum:number, maximum:number, selected?:number) {
+    const recommended = suggestedLength(thread,minimum,maximum)
+    joiningScrews[kind] = {thread,minimum,maximum,recommended,selected}
+    if (maximum < minimum-1e-7) {
+      error(kind+'-screw-stack',`${label} has insufficient room for engagement and bottom clearance in the current stack.`)
+    } else if (selected !== undefined && (selected < minimum-1e-7 || selected > maximum+1e-7)) {
+      error(kind+'-screw-length',`${label} length must be ${Number.isFinite(maximum) ? `${pretty(minimum)}–${pretty(maximum)} mm` : `at least ${pretty(minimum)} mm`} for the current stack.`)
+    } else if (selected === undefined && recommended === undefined) {
+      uncertain(kind+'-screw-stock',`${label}: no standard length in the list suits the current stack. Verify a custom length or adjust the mounting geometry.`)
+    }
+    return selected ?? recommended ?? minimum
+  }
   const separateEars = !integralEar(p,'left') || !integralEar(p,'right')
+  const earRange = earScrewRange(hw,p.frontSetback,p.fabrication==='cnc')
+  const earLength = separateEars ? sizeScrew('ear','Ear attachment screw',hw.thread,earRange.minimum,earRange.maximum,hw.length) : 0
   const fit = p.tolerance
   const centreHalf = right ? (p.centreWidth - fit) / 2 : 0
   const occupied = left.chassis.width + (right?.chassis.width ?? 0) + p.leftOuter + p.rightOuter + (right ? p.centreWidth : 0)
@@ -111,11 +162,14 @@ function planGeometry(p: Project): Layout {
   const railEnd = Math.min(left.chassis.depth, right?.chassis.depth ?? left.chassis.depth, 105) - 4
   const h = p.adapterHeight
   const lockZ = [h / 2 - joint.lockOffset, h / 2 + joint.lockOffset]
-  const rearWingZ = [lockZ[0] - joint.lockDiameter / 2 - wall, lockZ[1] + joint.lockDiameter / 2 + wall]
+  const rearLand = Math.max(lockDiameter,p.rear.ports ? rearScrew.clearance : 0)/2+wall
+  const rearWingZ = [lockZ[0]-rearLand,lockZ[1]+rearLand]
   let centreHasChannels = false
   const outerChannels: [number[],number[]] = [[],[]]
-  const earWidths: [number, number] = [x1 + rack.panelWidth / 2, rack.panelWidth / 2 - x4]
+  const earWidths = earSpans(p)
   const frontBncAvailable: [boolean, boolean] = [false, false]
+  const slotTravel = rackSlotTravel(rack)
+  const railHalfX = (rack.railHoleDiameter+slotTravel)/2
   const railRange = rack.railHoleSpacing / 2 + rack.railHoleDiameter / 2
   const earBoltZ = [rack.panelHeight / 2 - 9, rack.panelHeight / 2 + 9]
   const {pocketWidth,projectedHead} = earHardwareEnvelope(hw)
@@ -130,13 +184,13 @@ function planGeometry(p: Project): Layout {
   if (leftClear < rack.installX / 2 - 1e-7 || rightClear < rack.installX / 2 - 1e-7) {
     error('width', `Assembly needs ${pretty(occupied + rack.installX)} mm including installation clearance. Check the rear envelope and offset.`)
   }
-  if (rack.railSpacing / 2 + rack.railHoleDiameter / 2 + wall > rack.panelWidth / 2 ||
+  if (rack.railSpacing / 2 + railHalfX + wall > rack.panelWidth / 2 ||
       railRange + wall > rack.panelHeight / 2) error('rail-hole-edge', 'Rack holes leave too little material at the flange edge.')
   if (h + rack.installZ > rack.unitHeight || h > Math.min(left.chassis.height, right?.chassis.height ?? Infinity)) {
     error('adapter-height', 'Adapter height exceeds the rack or projects above a chassis.')
   }
   if (p.fabrication !== 'cnc' && wall < print.nozzle * 3) error('nozzle-wall', 'Use a wall thickness of at least three nominal nozzle widths.')
-  if (separateEars && (hw.clearance <= Number(hw.thread[1]) || hw.headDiameter <= hw.clearance ||
+  if (separateEars && (hw.clearance <= screwSizes[hw.thread].diameter || hw.headDiameter <= hw.clearance ||
       (hw.retention === 'captive' && hw.nutAF <= hw.clearance) ||
       (hw.retention === 'insert' && hw.insertDiameter <= hw.clearance))) {
     error('ear-hardware', 'Ear screw clearance, head and retention dimensions do not fit the selected thread.')
@@ -145,7 +199,7 @@ function planGeometry(p: Project): Layout {
   if (right && p.centreWidth < minimumWidths.centre) {
     error('centre-width', `RF-DT1 requires at least ${pretty(minimumWidths.centre)} mm with this wall and fit. Increase the centre width.`)
   }
-  if (right && (h / 2 - joint.lockOffset - joint.lockDiameter / 2 < wall || railEnd - joint.railStart < 30 ||
+  if (right && (h / 2 - joint.lockOffset - lockDiameter / 2 < wall || railEnd - joint.railStart < 30 ||
       joint.crown / 2 + fit + wall > h / 2)) {
     error('joint-envelope', 'The centre rail or rear locking screws lack sufficient engagement or edge material.')
   }
@@ -231,7 +285,7 @@ function planGeometry(p: Project): Layout {
         earZ.some(z => z < pocketWidth / 2 + wall || z > h - pocketWidth / 2 - wall))) {
       error('ear-pocket', `${name} lacks room for the ${hw.thread} ear fastener and its walls.`)
     }
-    const pocketEnd = hw.retention === 'captive' ? hw.nutDepth + 4 : hw.retention === 'insert' ? hw.insertDepth + 1 : 4
+    const pocketEnd = earSocketDepth(hw)
     if (separateEar && hw.retention === 'metal') uncertain('metal-retention', `${name}: match a metal plate or threaded hardware to the pilot holes before use.`)
     if (separateEar && depth < pocketEnd + wall * 2) error('ear-depth', `${name} is too short for the ear fastener.`)
     if (holes.length === 0) {
@@ -284,7 +338,8 @@ function planGeometry(p: Project): Layout {
       if (holes.some(hole => near(hole.z, z, Math.max(hole.diameter, hole.head?.diameter ?? 0) / 2 + flare + wall))) {
         error('cable-hole', `${name} channel crosses a device screw.`)
       }
-      if (role && lockZ.some(zBolt => near(z, zBolt, channel.width / 2 + joint.lockDiameter / 2 + wall))) {
+      const lockHardwareDiameter = Math.max(lockDiameter,centreScrew.head,centreScrew.nutAF/Math.cos(Math.PI/6))
+      if (role && lockZ.some(zBolt => near(z, zBolt, channel.width / 2 + lockHardwareDiameter / 2 + wall))) {
         error('cable-lock', `${name} channel crosses the rear locking screws.`)
       }
       if (role && p.rear.enabled && overlaps(z - flare, 2 * flare, rearWingZ[0], rearWingZ[1] - rearWingZ[0])) {
@@ -297,12 +352,22 @@ function planGeometry(p: Project): Layout {
     const ribbed = options.reinforced && p.fabrication !== 'cnc' && !role && holes.length > 0 && channels.length === 0
     if (options.reinforced && !ribbed) warn('ribs-disabled', `${name}: keeping solid material around the unmeasured drill area, the joint or cable paths.`)
     const args: Value[] = [
-      width, length, h, role, fit, railEnd, lockY, lockZ, joint.lockDiameter, [joint.rise, joint.root, joint.crown, joint.railStart],
+      width, length, h, role, fit, railEnd, lockY, lockZ, lockDiameter, [joint.rise, joint.root, joint.crown, joint.railStart],
       holeValues(holes), channels, channel.width, channel.depth, wall, ribbed,
       earZ, hw.clearance, hw.retention, hw.nutAF, hw.nutDepth, hw.nutAngle, hw.insertDiameter, hw.insertDepth,
     ]
     parts.push({id, name, kind: 'printed', module: 'rf_adapter', args, origin: [x,y0,z0],
       size: [width + (role === 1 ? joint.rise : 0),length,h], sign, export: true})
+    for (const [index,hole] of holes.entries()) {
+      if (!hole.thread) continue
+      const metric = /^M([0-9]+(?:\.[0-9]+)?)/i.exec(hole.thread)
+      const diameter = Math.min(metric ? Number(metric[1]) : hole.diameter, hole.diameter)
+      const depth = hole.head?.depth ?? 0
+      screw(`${id}-device-screw-${index+1}`, `${name} chassis screw reference`,
+        [x+sign*(width-depth),y0+hole.u,z0+hole.z],
+        {axis:'x',direction:sign===1 ? -1 : 1,diameter,length:width-depth+Math.min(hole.maxInsertion ?? 3,3),
+          head:hole.head?.diameter ?? diameter*1.75,headHeight:depth || diameter*0.6},id)
+    }
     if (holes.length) parts.push({id: `${id}-template`, name: `${name} drilling template`, kind: 'printed',
       module: 'rf_template', args: [depth,h,holeValues(holes)], origin: [x,y0,z0], size: [0,0,0], sign, export: true})
     for (const [index, z] of channels.entries()) {
@@ -320,14 +385,14 @@ function planGeometry(p: Project): Layout {
     const width = earWidths[index]
     const railX = sign * (sign * rack.railSpacing / 2 - x)
     const bossX = adapterW / 2
-    const bncX = (adapterW + railX - rack.railHoleDiameter / 2) / 2
+    const bncX = (adapterW + railX - railHalfX) / 2
     if (options.thickness > y0 || options.thickness < wall) error('ear-thickness', `${name} thickness must be between the wall and device setback.`)
-    if (railX - rack.railHoleDiameter / 2 - wall < adapterW ||
-        railX + rack.railHoleDiameter / 2 + wall > width ||
+    if (railX - railHalfX - wall < adapterW ||
+        railX + railHalfX + wall > width ||
         (!integral && earBoltZ.some(z => z < projectedHead / 2 + wall || z > rack.panelHeight - projectedHead / 2 - wall))) {
       error('ear-width', `${name} cannot fit the rail and adapter hardware with the required edge material.`)
     }
-    if (!integral && hw.headDepth >= options.thickness - wall) error('ear-head', `${name} is too thin for the specified ear screw recess.`)
+    if (!integral && seat.depth >= options.thickness - wall) error('ear-head', `${name} is too thin for the specified ear screw recess.`)
     if (options.kind === 'metal') {
       uncertain('metal-ear', `${name}: match the hole pattern and setback against your metal ear or fabrication drawing.`)
       if (outerChannels[index].length) uncertain('metal-ear-cable', `${name}: the metal ear must have matching front edge cable reliefs or use a separate cable route.`)
@@ -336,7 +401,7 @@ function planGeometry(p: Project): Layout {
     frontBncAvailable[index] = options.thickness <= bnc.maxPanel && bncX - bodyR - wall >= adapterW &&
       bncX + bodyR + wall <= width && rack.panelHeight / 2 >= bodyR + wall &&
       Math.abs(bncGlobalX) + bodyR <= rack.usableWidth / 2 &&
-      !near(bncX, railX, bodyR + rack.railHoleDiameter / 2 + wall)
+      !near(bncX, railX, bodyR + railHalfX + wall)
     if (options.frontBnc) {
       if (!frontBncAvailable[index]) {
         error('front-bnc', `${name} cannot clear the BNC body, rail hardware and panel thickness.`)
@@ -348,10 +413,29 @@ function planGeometry(p: Project): Layout {
       }
     }
     if (width > 110 && options.kind === 'printed') warn('wide-ear', integral ? `${name} has a long flange. Confirm stock size and support the receiver on a shelf.` : `${name} has a long span. Use a shelf and consider a metal flange.`)
-    parts.push({id: index ? right ? 'ear-right' : 'blanking-panel' : 'ear-left', name, kind: options.kind === 'printed' ? 'printed' : 'metal',
-      module: 'rf_ear', args: [width,rack.panelHeight,options.thickness,y0,adapterW,bossX,integral ? [] : earBoltZ,hw.clearance,hw.headDiameter,integral ? 0 : hw.headDepth,
+    const id = index ? right ? 'ear-right' : 'blanking-panel' : 'ear-left'
+    const rackZ = [rack.panelHeight/2-rack.railHoleSpacing/2,rack.panelHeight/2+rack.railHoleSpacing/2]
+    const faceHoles: NonNullable<Part['faceHoles']> = rackZ.map(z=>({x:railX,z,diameter:rack.railHoleDiameter,travel:slotTravel,depth:options.thickness}))
+    if (!integral) faceHoles.push(...earBoltZ.map(z=>({x:bossX,z,diameter:hw.clearance,travel:0,depth:options.thickness,
+      ...(seat.depth>0 ? {seat:{depth:seat.depth,diameter:hw.headDiameter,tapered:!!seat.angle}} : {})})))
+    if (options.frontBnc) faceHoles.push({x:bncX,z:rack.panelHeight/2,diameter:bnc.diameter,travel:0,depth:options.thickness})
+    const rackDiameter = Math.min(6,rack.railHoleDiameter*0.9)
+    for (const [hole,z] of rackZ.entries()) {
+      screw(`${id}-rack-screw-${hole+1}`, `${name} rack screw reference`,[x+sign*railX,0,z],
+        {axis:'y',direction:1,diameter:rackDiameter,length:options.thickness+6,head:rackDiameter*1.8,headHeight:2.8},id)
+    }
+    if (!integral) for (const [hole,z] of earBoltZ.entries()) {
+      const headHeight = seat.angle ? seat.depth : Math.min(screwSizes[hw.thread].diameter,3)
+      const headBase = seat.angle ? seat.depth : seat.bearingOffset
+      screw(`${id}-join-screw-${hole+1}`, `${name} attachment screw reference`,
+        [x+sign*bossX,headBase,z],
+        {axis:'y',direction:1,diameter:screwSizes[hw.thread].diameter,length:Math.max(0.1,earLength-(seat.angle ? seat.depth : 0)),
+          head:hw.headDiameter,headHeight,tapered:!!seat.angle},id)
+    }
+    parts.push({id, name, faceHoles, kind: options.kind === 'printed' ? 'printed' : 'metal',
+      module: 'rf_ear', args: [width,rack.panelHeight,options.thickness,y0,adapterW,bossX,integral ? [] : earBoltZ,hw.clearance,hw.headDiameter,integral ? 0 : seat.depth,
         railX,rack.railHoleSpacing,rack.railHoleDiameter, options.frontBnc ? bncX : null,bnc.diameter,flat,
-        outerChannels[index].map(z => z + z0),channel.width,channel.depth],
+        outerChannels[index].map(z => z + z0),channel.width,channel.depth,slotTravel,integral ? 0 : seat.angle],
       origin: [x,0,0], size: [width,y0,rack.panelHeight], sign, export: options.kind === 'printed'})
   }
   ear(p.leftEar, 0, x1, p.leftOuter, -1)
@@ -359,10 +443,18 @@ function planGeometry(p: Project): Layout {
   if (p.frontCentre) error('centre-rf', 'RF-DT1 occupies the centre barrel space. Use a wide rack ear or a separate rack panel for BNC bulkheads.')
   if (right) {
     const wings = p.rear.enabled ? Math.max(3, wall * 2) : 0
+    const grip = p.centreWidth + wings * 2
+    const maxLength = rack.usableWidth/2 - (x2-wings)
+    const length = sizeScrew('centre','Centre lock screw',centreScrew.thread,
+      throughMinimum(centreScrew.thread,grip),maxLength,centreScrew.length)
+    const headHeight = Math.min(centreScrew.diameter,3)
     for (const [index, z] of lockZ.entries()) {
-      parts.push({id: `lock-${index + 1}`, name: 'Centre M3 through bolt', kind: 'metal', module: 'rf_bolt',
-        args: [p.centreWidth + wings * 2, 3], origin: [x2 - wings, y0 + lockY, z0 + z],
-        size: [p.centreWidth + wings * 2, 6, 6]})
+      const id = `lock-${index + 1}`
+      screw(id,`Centre ${centreScrew.thread} through bolt`,[x2-wings,y0+lockY,z0+z],
+        {axis:'x',direction:1,diameter:centreScrew.diameter,length,head:centreScrew.head,headHeight},'innerLeft')
+      parts.push({id:id+'-nut',name:`Centre ${centreScrew.thread} nut`,kind:'metal',module:'rf_reference_nut',
+        args:[centreScrew.nutAF,centreScrew.nutDepth,centreScrew.diameter],
+        origin:[x2+p.centreWidth+wings,y0+lockY,z0+z],size:[0,0,0],attachedTo:'innerRight'})
     }
     if (rack.depth !== null && y0 + jointDepth > rack.depth) error('joint-depth', 'The locking tail exceeds the selected rack depth.')
   }
@@ -375,7 +467,7 @@ function planGeometry(p: Project): Layout {
     const toolR = Math.max(bodyR,(bnc.rearToolDiameter ?? 24)/2)
     const carrierHalf = p.centreWidth / 2 + wing + (ports ? wall : wall + 4)
     const bracketHalf = !ports && strainRelief ? Math.max(15,carrierHalf) : carrierHalf
-    const plateHalfH = Math.max(bodyR+wall,joint.lockOffset+joint.lockDiameter/2+wall+1)
+    const plateHalfH = Math.max(bodyR+wall,joint.lockOffset+Math.max(lockDiameter,rearScrew.head)/2+wall+1)
     const plateZ = h/2 - plateHalfH
     const panelBoltZ = lockZ.map(z=>z-plateZ)
     const portPitch = 2 * toolR + 2 * wall
@@ -400,7 +492,12 @@ function planGeometry(p: Project): Layout {
         z0 + h/2-toolR < 0 || z0+h/2+toolR > rack.unitHeight)) {
       error('rear-panel', 'The bolt-on BNC plate needs enough material and wrench space. Check its thickness against the connector’s maximum panel thickness and rack height.')
     }
-    if (ports && p.centreWidth < 8) error('rear-panel-fastener', 'The centre opening must clear an 8 mm tool envelope for the plate attachment nuts.')
+    const panelTool = Math.max(8,rearScrew.nutAF+2.3)
+    if (ports && (p.centreWidth < panelTool-1e-7 ||
+        lockZ[1]-lockZ[0] < rearScrew.head+wall ||
+        bracketHeight / 2 - joint.lockOffset < rearScrew.clearance/2+wall-1e-7)) {
+      error('rear-panel-fastener', `The rear plate needs a ${pretty(panelTool)} mm centre tool opening and enough material around both attachment holes.`)
+    }
     if (ports && plateY - plugDepth < maxDepth) error('rear-plug', 'Increase the setback to clear the inboard BNC plugs behind the receivers.')
     if (rearX < -rack.usableWidth / 2 || rearX + rearWidth > rack.usableWidth / 2 ||
         offsets.some(offset=>Math.abs(centreX+offset)+toolR > rack.usableWidth/2)) error('rear-width', 'The rear plate or carrier exceeds the chassis envelope.')
@@ -430,14 +527,24 @@ function planGeometry(p: Project): Layout {
     }
     parts.push({id:'rear-bracket',name:ports ? 'Compact rear plate carrier' : 'Rear joining bracket',kind:'printed',
       module:'rf_rear',args:[2*bracketHalf,bracketHeight,thickness,rearY-bracketStart,p.centreWidth,wing,
-        rearWingZ.map(z=>z-bracketZ),lockY-bracketStart,lockZ.map(z=>z-bracketZ),joint.lockDiameter,
-        [],bnc.diameter,flat,!ports && strainRelief,ports ? lockZ.map(z=>z-bracketZ) : []],
+        rearWingZ.map(z=>z-bracketZ),lockY-bracketStart,lockZ.map(z=>z-bracketZ),lockDiameter,
+        [],bnc.diameter,flat,!ports && strainRelief,ports ? lockZ.map(z=>z-bracketZ) : [],rearScrew.clearance],
       origin:[centreX-bracketHalf,y0+bracketStart,z0+bracketZ],
       size:[2*bracketHalf,rearY-bracketStart+thickness,bracketHeight],export:true})
     if (ports) {
+      const grip = panelT+thickness
+      const length = sizeScrew('rear','Rear plate screw',rearScrew.thread,
+        throughMinimum(rearScrew.thread,grip),grip+setback-joint.rearPad-wall,rearScrew.length)
+      for (const [hole,z] of lockZ.entries()) {
+        screw(`rear-bnc-panel-screw-${hole+1}`,'Rear plate attachment screw reference',[centreX,y0+plateY+panelT,z0+z],
+          {axis:'y',direction:-1,diameter:rearScrew.diameter,length,head:rearScrew.head,headHeight:Math.min(rearScrew.diameter,3)},'rear-bnc-panel')
+      }
       uncertain('rear-panel-hardware', 'Verify the selected 50-ohm BNC jack-to-jack bulkhead cutout, flats, thread length and nut tool against its drawing. Mount the bulkheads on the removable plate before installing the carrier.')
       parts.push({id:'rear-bnc-panel',name:'Removable rear BNC mounting plate',kind:'printed',
-        module:'rf_bnc_panel',args:[rearWidth,2*plateHalfH,panelT,panelBoltZ,joint.lockDiameter,portX,bnc.diameter,flat,
+        module:'rf_bnc_panel',faceHoles:[
+          ...panelBoltZ.map(z=>({x:rearWidth/2,z,diameter:rearScrew.clearance,travel:0,depth:panelT})),
+          ...portX.map(x=>({x,z:plateHalfH,diameter:bnc.diameter,travel:0,depth:panelT})),
+        ],args:[rearWidth,2*plateHalfH,panelT,panelBoltZ,rearScrew.clearance,portX,bnc.diameter,flat,
           bnc.rearDoubleFlat ?? false,strainRelief],
         origin:[rearX,y0+plateY,z0+plateZ],size:[rearWidth,panelT,2*plateHalfH],export:true})
     }
@@ -461,5 +568,5 @@ function planGeometry(p: Project): Layout {
     }
   }
   const canExport = !issues.some(i => i.severity === 'error' || (i.severity === 'unverified' && !p.experimental))
-  return {parts,issues,occupied,remaining,leftClear,rightClear,earWidths,frontBncAvailable,centreHalf,height,canExport}
+  return {parts,issues,occupied,remaining,leftClear,rightClear,earWidths,frontBncAvailable,joiningScrews,centreHalf,height,canExport}
 }

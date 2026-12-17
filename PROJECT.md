@@ -8,7 +8,9 @@ The prototype targets bench fit and test printing. The published UR7 dimensions 
 
 Workflows cover single and paired receivers, drillable pads, custom patterns and known profiles. The RF-DT1 geometry provides separate centre halves, a positive mechanical lock and configurable ease of fit. Printed or metal reference ears, coax channels, bracket options, a responsive planner and standalone CAD packaging are available.
 
-The 449 mm UR7 example preserves the manufacturer's rounded 45 mm height. It fails the current hardware and installation clearance checks. The separate bench study uses a custom rack envelope as a fixture for printing and examining unmeasured parts. Receiver and rack measurements determine whether the next prototype can use measured clearances, a different ear design or rear shelf support.
+The 449 mm UR7 CNC example uses integral outer brackets and an 8 mm centre. The nominal width fits with 1 mm left for installation. The rounded 45 mm height, setback and all device mounting details still need physical measurements. The separate bench study uses a custom envelope for checking the first fit proof.
+
+Wide CNC ears default to separate parts that can be cut from plate. The rack slots provide horizontal adjustment. The separate ears, centre lock and removable rear plate each accept metric or UNC joining screws with a geometry-based length recommendation.
 
 ## Licensing recommendation
 

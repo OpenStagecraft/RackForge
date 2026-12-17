@@ -1,4 +1,4 @@
-import { antennaCentreWidth, earWall, joint, minimumAdapterWidths, plan } from './geometry.ts'
+import { antennaCentreWidth, earWall, joint, minimumAdapterWidths, plan, rackSlotTravel } from './geometry.ts'
 import { adapterIds, adapterMount } from './model.ts'
 import type { Profile, Project } from './model.ts'
 
@@ -38,7 +38,7 @@ export function fitReceiverGeometry(p: Project): Project {
   const rightMin = roundUp(minimum.right,0.01)
   const deviceWidth = p.left.chassis.width + (p.right?.chassis.width ?? 0)
   const rackBudget = Math.min(p.rack.usableWidth - p.rack.installX,
-    p.rack.railSpacing - p.rack.railHoleDiameter - 2 * Math.max(earWall(p,'left'),earWall(p,'right')))
+    p.rack.railSpacing - p.rack.railHoleDiameter - rackSlotTravel(p.rack) - 2 * Math.max(earWall(p,'left'),earWall(p,'right')))
   const centreForRF = Math.max(minimum.centre,antennaCentreWidth(p))
   const centreMin = roundUp(rackBudget-deviceWidth >= leftMin+rightMin+centreForRF-1e-9
     ? centreForRF : minimum.centre,0.01)
@@ -76,9 +76,9 @@ export function benchFit(p: Project): Project {
   const {occupied} = plan(p)
   const usableWidth = Math.max(470,p.rack.usableWidth,roundUp(occupied+p.rack.installX+2*Math.abs(p.offsetX),5))
   const railSpacing = Math.max(p.rack.railSpacing,usableWidth+12,
-    occupied+2*Math.abs(p.offsetX)+p.rack.railHoleDiameter+2*p.print.wall+0.1)
+    occupied+2*Math.abs(p.offsetX)+p.rack.railHoleDiameter+rackSlotTravel(p.rack)+2*p.print.wall+0.1)
   const panelWidth = Math.max(p.rack.panelWidth,railSpacing+18,
-    railSpacing+p.rack.railHoleDiameter+2*p.print.wall+0.1)
+    railSpacing+p.rack.railHoleDiameter+rackSlotTravel(p.rack)+2*p.print.wall+0.1)
   const chassisDepth = Math.max(p.left.chassis.depth,p.right?.chassis.depth ?? 0)
   const tail = p.rear.enabled ? Math.max(joint.rearPad,p.rear.setback+p.rear.thickness+
     (p.rear.ports ? 16+p.channel.bendRadius : 0)) : p.right ? joint.rearPad : 0

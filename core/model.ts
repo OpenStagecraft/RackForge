@@ -1,3 +1,6 @@
+import { screwSizes } from './fasteners.ts'
+import type { HeadStyle, ScrewThread, ThroughScrew } from './fasteners.ts'
+
 export const INTERFACE = 'RF-DT1'
 export const GENERATOR = '0.1.1'
 
@@ -39,9 +42,11 @@ export type Profile = {
 export const adapterIds = ['outerLeft', 'innerLeft', 'innerRight', 'outerRight'] as const
 export type AdapterId = typeof adapterIds[number]
 export type AdapterOptions = { mode: 'blank' | 'profile' | 'custom'; holes: Hole[]; channels: number[]; channelSource?: 'manual' | 'profile'; reinforced: boolean }
-export type Ear = { kind: 'printed' | 'metal'; thickness: number; frontBnc: boolean }
+export type Ear = { kind: 'printed' | 'metal'; thickness: number; frontBnc: boolean; attachment?: 'auto' | 'screwed' | 'integral' }
 export type Hardware = {
-  thread: 'M3' | 'M4' | 'M5'
+  thread: ScrewThread
+  headStyle?: HeadStyle
+  length?: number
   clearance: number; nutAF: number; nutDepth: number; nutAngle: 0 | 30
   headDiameter: number; headDepth: number
   retention: 'captive' | 'insert' | 'metal'
@@ -55,7 +60,7 @@ export type Project = {
   rack: {
     purpose?: 'bench'
     panelWidth: number; railSpacing: number; unitHeight: number; panelHeight: number
-    usableWidth: number; depth: number | null; railHoleSpacing: number; railHoleDiameter: number
+    usableWidth: number; depth: number | null; railHoleSpacing: number; railHoleDiameter: number; railSlotTravel?: number
     installX: number; installZ: number
   }
   left: Profile; right: Profile | null
@@ -63,6 +68,7 @@ export type Project = {
   leftEar: Ear; rightEar: Ear
   frontSetback: number
   hardware: Hardware
+  fasteners?: {centre?: ThroughScrew; rear?: ThroughScrew}
   adapterHeight: number
   offsetX: number
   adapters: Record<AdapterId, AdapterOptions>
@@ -111,14 +117,10 @@ export function rackSizeOf(rack: Project['rack']): RackSize | 'custom' {
 }
 
 export function threadHardware(thread: Hardware['thread']): Hardware {
-  const size = Number(thread.slice(1))
-  const [clearance, nutAF, nutDepth, headDiameter, insertDiameter, insertDepth] = {
-    M3: [3.3, 5.7, 2.7, 6, 4.2, 5],
-    M4: [4.4, 7.2, 3.4, 7.8, 5.5, 6],
-    M5: [5.5, 8.2, 4.4, 9.5, 6.4, 7],
-  }[thread]
-  return { thread, clearance, nutAF, nutDepth, nutAngle: 0, headDiameter, headDepth: 0,
-    retention: 'captive', insertDiameter, insertDepth: Math.max(size, insertDepth) }
+  const spec = screwSizes[thread]
+  return {thread, clearance: thread==='M3' ? 3.3 : spec.clearance, nutAF:spec.nutAF, nutDepth:spec.nutDepth,
+    nutAngle:0,headDiameter:spec.head,headDepth:0,
+    retention:'captive',insertDiameter:spec.insertDiameter,insertDepth:spec.insertDepth}
 }
 export function defaultProject(left: Profile, right: Profile | null): Project {
   const ear = (): Ear => ({kind: 'printed', thickness: 6, frontBnc: false})
