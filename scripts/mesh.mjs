@@ -7,6 +7,7 @@ import { coupons, projectFiles } from '../core/export.ts'
 import { fixture, library, profile, rfFixture } from '../tests/fixture.mjs'
 import { joint, plan } from '../core/geometry.ts'
 import { defaultProject } from '../core/model.ts'
+import { fitReceiverGeometry } from '../core/fit.ts'
 
 const executable = process.env.OPENSCAD || 'openscad'
 const output = process.env.RACKFORGE_STL_DIR
@@ -184,6 +185,12 @@ try {
   const benchFiles = projectFiles(bench,library)
   for (const name of ['outerLeft','outerRight','innerLeft','innerRight']) {
     render(name+'.scad',benchFiles[name+'.scad'],undefined,'ur7-bench-')
+  }
+  const thin = fitReceiverGeometry({...defaultProject(ur7,ur7),fabrication:'cnc'})
+  const thinFiles = projectFiles(thin,library)
+  for (const [name,bounds] of [['outerLeft',[22.3,195,43.66]],['outerRight',[22.3,195,43.66]],
+    ['innerLeft',[6.35,205,38]],['innerRight',[3.85,205,38]]]) {
+    render(name+'.scad',thinFiles[name+'.scad'],bounds,'ur7-thin-')
   }
 } finally {
   rmSync(work,{force:true,recursive:true})

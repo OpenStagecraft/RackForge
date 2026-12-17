@@ -6,7 +6,7 @@ import type { AdapterId, Hole, Profile, Project, RackSize } from '../core/model.
 import { projectProblem, readProfile, readProject } from '../core/io.ts'
 import { plan } from '../core/geometry.ts'
 import { benchFit, fitReceiverGeometry, selectReceiver, suggestBenchFit } from '../core/fit.ts'
-import { coupons, hardwareList, makeZip, projectFiles } from '../core/export.ts'
+import { coupons, hardwareList, makeZip, projectFiles, proofComponents } from '../core/export.ts'
 import { cncReviewFiles } from '../core/cnc.ts'
 import library from '../cad/rackforge.scad?raw'
 import cncStepScript from '../cad/cnc-step.py?raw'
@@ -20,7 +20,7 @@ const samson = profiles.find(p=>p.id==='samson-ur7')!
 const adapters: Record<AdapterId,string> = {outerLeft:'Left outer',innerLeft:'Left centre',innerRight:'Right centre',outerRight:'Right outer'}
 const mm = (n: number) => `${n.toFixed(2).replace(/\.?0+$/,'')} mm`
 const json = (value: unknown) => JSON.stringify(value,null,2)+'\n'
-const customStarter = () => defaultProject(customProfile(),null)
+const customStarter = (): Project => ({...defaultProject(customProfile(),null),fabrication:'cnc'})
 
 function download(name: string, data: string | Uint8Array, mime='text/plain') {
   const file = typeof data === 'string' ? data : Uint8Array.from(data).buffer
@@ -80,10 +80,11 @@ function App() {
     const next = value === 'custom' ? customStarter()
       : value === 'shure' || value === 'single' ? defaultProject(shure,value==='single' ? null : shure)
         : defaultProject(samson,value==='mixed' ? shure : samson)
+    next.fabrication = value === 'samson' ? 'proof' : 'cnc'
     if (value === 'samson') Object.assign(next,{leftOuter:5,rightOuter:5,centreWidth:9})
     setAutoFit(true)
     setCustomRack(false)
-    setProject(value === 'bench' ? benchFit(next) : next)
+    setProject(value === 'bench' ? benchFit(next) : value === 'samson' ? next : fitReceiverGeometry(next))
   }
   function chooseRackSize(value: RackSize | 'custom') {
     setCustomRack(value === 'custom')
@@ -123,7 +124,7 @@ function App() {
       setNotice(`Loaded ${file.name}.`)
     } catch (e) { setNotice(e instanceof Error ? e.message : String(e)) }
   }
-  const partNames = ['assembly.scad','hardware.md','dimensions.md',...layout.parts.filter(item=>item.export).map(item=>item.id+'.scad')]
+  const partNames = ['assembly.scad','hardware.md','dimensions.md',...proofComponents(p,layout).map(item=>item.id+'.scad')]
   const selectedPart = partNames.includes(part) ? part : 'assembly.scad'
   function receiver(side: 'left'|'right') {
     const current = p[side]
@@ -220,9 +221,15 @@ function App() {
       <aside className="card configuration">
         <h2>Configuration</h2>
         <Select label="Load preset" value={preset} onChange={choosePreset}
-          options={ [['custom','Custom'],['shure','Dual Shure SLXD4'],['samson','Dual Samson UR7 · 449 mm study'],['bench','Dual Samson UR7 · bench model'],
+          options={ [['custom','Custom'],['shure','Dual Shure SLXD4'],['samson-cnc','Dual Samson UR7 · thin CNC review'],['samson','Dual Samson UR7 · legacy width study'],['bench','Dual Samson UR7 · bench model'],
             ['mixed','Samson UR7 + Shure SLXD4'],['single','Single Shure + blanking panel'],...(preset==='imported' ? [['imported','Imported project'] as [string,string]] : [])] }/>
         {receiver('left')}{receiver('right')}
+        <Select label="Adapter design" value={p.fabrication ?? 'proof'}
+          options={ [['cnc','Integrated CNC brackets'],['proof','Separate ears (legacy proof)']] }
+          onChange={v=>setProject(old=>{
+            const next = {...old,fabrication:v as Project['fabrication']}
+            return autoFit ? fitReceiverGeometry(next) : next
+          })}/>
         <Toggle checked={autoFit} change={v=>{
           setAutoFit(v)
           if (v) refit()
@@ -262,7 +269,7 @@ function App() {
             {(['leftEar','rightEar'] as const).map((key,index)=><fieldset key={key}>
               <legend>{key==='leftEar'?'Left ear':p.right?'Right ear':'Blanking panel'}</legend>
               <Select label="Construction" value={p[key].kind} onChange={v=>editable(d=>{d[key].kind=v as 'printed'|'metal'})}
-                options={ [['printed','Printed part'],['metal','Metal reference envelope']] }/>
+                options={ [['printed',p.fabrication==='cnc' ? 'Generated integral flange' : 'Printed part'],['metal','Reuse separate metal ear']] }/>
               {field('Flange thickness (mm)',p[key].thickness,(d,v)=>{d[key].thickness=v})}
               <Toggle checked={p[key].frontBnc} change={v=>editable(d=>{d[key].frontBnc=v})}
                 disabled={!p[key].frontBnc && !layout.frontBncAvailable[index]}>Front BNC port</Toggle>

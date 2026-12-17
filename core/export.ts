@@ -1,5 +1,5 @@
 import { strToU8, zipSync } from 'fflate'
-import { joint, plan } from './geometry.ts'
+import { designWall, integralEar, joint, plan } from './geometry.ts'
 import type { Layout, Part, Value } from './geometry.ts'
 import { GENERATOR, INTERFACE } from './model.ts'
 import type { Project } from './model.ts'
@@ -28,7 +28,7 @@ function header(title: string, p?: Project) {
     '// Mating interface: ' + INTERFACE + ' • units: mm',
     '// Plastic fit proof. Keep equipment independently supported during fit checks.',
     ...(p ? [`// Left: ${profile('left')} | right: ${profile('right')}`,
-      `// Print: ${p.print.material}, ${p.print.nozzle} mm nozzle, ${p.print.wall} mm minimum wall.`] : []),
+      `// Print: ${p.print.material}, ${p.print.nozzle} mm nozzle, ${designWall(p)} mm ${p.fabrication==='cnc' ? 'nominal minimum design wall' : 'minimum wall'}.`] : []),
     '',
   ].join('\n')
 }
@@ -78,18 +78,21 @@ export function coupons(library: string): Record<string,string> {
 export function hardwareList(p: Project, layout: Layout): string {
   const screwEntries = layout.parts.filter(part => part.module === 'rf_adapter')
   const ears = p.hardware
+  const earScrews = 2 * (['left','right'] as const).filter(side=>!integralEar(p,side)).length
   const channelCount = layout.parts.filter(part => part.module === 'rf_cable').length
   const bncCount = layout.parts.filter(part => part.module === 'rf_bulkhead').length
-  const wing = p.rear.enabled ? 2 * Math.max(3,p.print.wall*2) : 0
+  const wing = p.rear.enabled ? 2 * Math.max(3,designWall(p)*2) : 0
   const minimumLockLength = Math.ceil(p.centreWidth + wing + 5)
   const lines = [
     '# Hardware and assembly notes', '',
     `RackForge ${GENERATOR}, ${p.interfaceVersion}, ${p.print.material}, ${p.print.nozzle} mm nozzle.`, '',
     '- Four rack screws and matching washers/cage nuts for your rails.',
-    `- Four ${ears.thread} ear screws. Check installed ear setback, recess, thread reach and protrusion.`,
-    ears.retention === 'captive' ? `- Four metal ${ears.thread} nuts. Check actual across flats and thickness against the pockets.`
-      : ears.retention === 'insert' ? `- Four ${ears.thread} heat set inserts of the selected diameter and length.`
-      : '- Fabricate or select the metal ear retention hardware before printing. The SCAD body includes pilot bores only.',
+    ...(earScrews ? [
+      `- ${earScrews === 4 ? 'Four' : 'Two'} ${ears.thread} ear screws. Check installed ear setback, recess, thread reach and protrusion.`,
+      ears.retention === 'captive' ? `- ${earScrews === 4 ? 'Four' : 'Two'} metal ${ears.thread} nuts. Check actual across flats and thickness against the pockets.`
+        : ears.retention === 'insert' ? `- ${earScrews === 4 ? 'Four' : 'Two'} ${ears.thread} heat set inserts of the selected diameter and length.`
+        : '- Fabricate or select the metal ear retention hardware before printing. The SCAD body includes pilot bores only.',
+    ] : ['- The integral outer brackets use the receiver hardware and rack screws.']),
     ...(p.right ? [`- Two M3 centre through bolts (at least ${minimumLockLength} mm under head at the assumed washer/nut stack), four washers and two metal locking nuts. Check service clearance at the rear tail.`] : []),
     ...(bncCount ? [`- ${bncCount} 50 ohm BNC bulkhead connectors. Confirm flats, nut wrench access, maximum panel thickness and cable projections against the datasheet.`] : []),
     ...(channelCount ? [`- ${channelCount} RG316 cables in the selected channels. Choose cable and connector lengths after checking routes and bend radii.`] : []),
@@ -119,20 +122,43 @@ export function dimensionSheet(p: Project, layout: Layout): string {
     `- Chassis assembly width: ${n(layout.occupied)} mm. Left/right remaining width: ${n(layout.leftClear)} / ${n(layout.rightClear)} mm.`,
     `- Left/centre/right hardware: ${p.leftOuter} / ${p.right ? p.centreWidth : 0} / ${p.rightOuter} mm.`,
     `- Receiver front setback: ${p.frontSetback} mm. Left/right flange spans: ${layout.earWidths.map(n).join(' / ')} mm.`,
-    `- Mating interface: ${p.interfaceVersion}, ${p.tolerance} mm tolerance. Minimum modeled wall: ${p.print.wall} mm.`, '',
+    `- Mating interface: ${p.interfaceVersion}, ${p.tolerance} mm tolerance. Minimum modeled wall: ${designWall(p)} mm.`, '',
     '| Part | Installation origin X, Y, Z | Planning envelope X × Y × Z | Local +X |',
     '| --- | --- | --- | --- |', ...rows, '',
     'Open the assembly SCAD to inspect shape details. Use component parameters for machining and check actual printer and fastener dimensions.', '',
   ].join('\n')
 }
+function proofFlange(p: Project, layout: Layout, part: Part) {
+  const left = part.id === 'outerLeft'
+  if (!(left || part.id === 'outerRight') || !integralEar(p,left ? 'left' : 'right')) return
+  return layout.parts.find(item=>item.id === (left ? 'ear-left' : p.right ? 'ear-right' : 'blanking-panel'))
+}
+
+export function proofComponents(p: Project, layout: Layout) {
+  return layout.parts.filter(part=>part.export && (part.module !== 'rf_ear' ||
+    !integralEar(p,part.id === 'ear-left' ? 'left' : 'right')))
+}
+
+function integralProof(adapter: Part, flange: Part): string {
+  const offset = adapter.origin.map((value,i)=>i === 0 ? 0 : value - flange.origin[i])
+  const mirror = adapter.sign === -1 ? 'mirror([1, 0, 0]) ' : ''
+  return `// Integral outer bracket fit proof. Adapter and flange use the same local X datum.
+${mirror}union() {
+  ${invocation(flange)}
+  translate(${scad(offset)}) ${invocation(adapter)}
+}
+`
+}
+
 export function projectFiles(p: Project, library: string): Record<string,string> {
   const problem = projectProblem(p)
   if (problem) throw new Error(problem)
   const layout = plan(p)
   if (!layout.canExport) throw new Error('Fix blocking fit checks before exporting manufacturing geometry.')
-  const parts = Object.fromEntries(layout.parts.filter(part => part.export).map(part => [
-    part.id + '.scad', [header(part.name,p),library,standalone(part)].join('\n'),
-  ]))
+  const parts = Object.fromEntries(proofComponents(p,layout).map(part => {
+    const flange = proofFlange(p,layout,part)
+    return [part.id + '.scad',[header(part.name,p),library,flange ? integralProof(part,flange) : standalone(part)].join('\n')]
+  }))
   return {
     'project.json': JSON.stringify(p,null,2) + '\n',
     'assembly.scad': assemblySource(p,layout,library),

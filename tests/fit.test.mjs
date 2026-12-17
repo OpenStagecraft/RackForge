@@ -37,7 +37,7 @@ test('auto fitting narrows the adapters and adjusts height within the chosen rac
   assert.equal(next.adapterHeight,37)
   assert.ok(next.centreWidth < p.centreWidth)
   const min = minimumAdapterWidths(next)
-  assert.ok(next.leftOuter >= min.outer && next.rightOuter >= min.outer && next.centreWidth >= min.centre)
+  assert.ok(next.leftOuter >= min.left && next.rightOuter >= min.right && next.centreWidth >= min.centre)
 })
 
 test('receiver changes use the new profile and clear stale mounting and cable data', () => {
@@ -71,4 +71,20 @@ test('rack size presets default to 19-inch and recalculate fit for compact racks
   assert.equal(rackSizeOf({...compact,depth:250}),'10-inch')
   assert.equal(rackSizeOf({...compact,usableWidth:215}),'custom')
   assert.equal(rackSizeOf(benchFit(dual).rack),'custom')
+})
+
+test('receiver auto fit sizes two UR7s for the 449 mm integrated CNC envelope', () => {
+  const p = {...defaultProject(shure,shure),fabrication:'cnc'}
+  const mixed = selectReceiver(p,'left',samson,true)
+  const dual = selectReceiver(mixed,'right',samson,true)
+  assert.deepEqual(dual.rack,p.rack)
+  assert.deepEqual([dual.leftOuter,dual.centreWidth,dual.rightOuter],[5,8,5])
+  const layout = plan(dual)
+  assert.equal(layout.occupied,448)
+  assert.equal(layout.remaining,1)
+  assert.ok(layout.canExport)
+  assert.ok(layout.issues.some(issue=>issue.code==='rounded-height'))
+  assert.equal(suggestBenchFit(dual),null)
+  const withSeparateEar = fitReceiverGeometry({...dual,leftEar:{...dual.leftEar,kind:'metal'}})
+  assert.equal(plan(withSeparateEar).canExport,false)
 })

@@ -49,6 +49,7 @@ export type Hardware = {
 }
 export type Project = {
   schemaVersion: 1
+  fabrication?: 'cnc' | 'proof'
   interfaceVersion: string
   rack: {
     purpose?: 'bench'

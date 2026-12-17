@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { unzipSync } from 'fflate'
 import { cncReviewFiles } from '../core/cnc.ts'
-import { makeZip } from '../core/export.ts'
+import { makeZip, projectFiles } from '../core/export.ts'
 import { defaultProject } from '../core/model.ts'
-import { benchFit } from '../core/fit.ts'
+import { benchFit, fitReceiverGeometry } from '../core/fit.ts'
 import { library, profile, rfFixture } from './fixture.mjs'
 
 test('CNC review package includes part parameters and machining callouts', () => {
@@ -62,4 +62,17 @@ test('CNC handoff flags blank faces and bench racks and enforces fit errors', ()
   assert.match(files['CNC-REVIEW.md'],/blank device mounting face/)
   assert.match(files['CNC-REVIEW.md'],/custom bench envelope/)
   assert.throws(()=>cncReviewFiles(project,library,'',''),/fit checks/)
+})
+
+test('thin UR7 CNC review and plastic fit proofs both export integral brackets', () => {
+  const p = fitReceiverGeometry({...defaultProject(profile('samson-ur7'),profile('samson-ur7')),fabrication:'cnc'})
+  const files = cncReviewFiles(p,library,'','')
+  const {parts} = JSON.parse(files['cnc-manifest.json'])
+  assert.equal(parts[0].parameters.width,5)
+  assert.equal(parts[0].taps,null)
+  assert.equal(parts.length,4)
+  const proof = projectFiles(p,library)
+  assert.match(proof['outerLeft.scad'],/Integral outer bracket fit proof/)
+  assert.ok(!proof['ear-left.scad'])
+  assert.match(proof['hardware.md'],/integral outer brackets/)
 })

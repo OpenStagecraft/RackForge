@@ -38,4 +38,5 @@ jobs:
       - run: npm ci
       - run: python -m pip install -r requirements-cnc.txt
       - run: npm run generate:cnc -- examples/samson-bench/project.json out/cnc-bench
+      - run: npm run generate:cnc -- examples/samson-449-cnc/project.json out/cnc-thin
       - run: npm run generate:cnc -- examples/synthetic-mixed/project.json out/cnc-rf

@@ -1,4 +1,4 @@
-import { joint, minimumAdapterWidths, plan } from './geometry.ts'
+import { designWall, joint, minimumAdapterWidths, plan } from './geometry.ts'
 import { adapterIds } from './model.ts'
 import type { AdapterId, Profile, Project } from './model.ts'
 
@@ -36,13 +36,14 @@ export function selectReceiver(p: Project, side: 'left' | 'right', receiver: Pro
 export function fitReceiverGeometry(p: Project): Project {
   const limit = Math.min(p.left.chassis.height,p.right?.chassis.height ?? Infinity,p.rack.unitHeight - p.rack.installZ)
   const minimum = minimumAdapterWidths(p)
-  const outerMin = roundUp(minimum.outer,0.01)
+  const leftMin = roundUp(minimum.left,0.01)
+  const rightMin = roundUp(minimum.right,0.01)
   const centreMin = roundUp(minimum.centre,0.01)
   const current: Project = {
     ...p,
     adapterHeight: limit > 0 ? Math.min(p.adapterHeight,limit) : p.adapterHeight,
-    leftOuter: Math.max(p.leftOuter,outerMin),
-    rightOuter: Math.max(p.rightOuter,outerMin),
+    leftOuter: Math.max(p.leftOuter,leftMin),
+    rightOuter: Math.max(p.rightOuter,rightMin),
     centreWidth: p.right ? Math.max(p.centreWidth,centreMin) : p.centreWidth,
     frontSetback: Math.max(p.frontSetback,p.leftEar.thickness,p.rightEar.thickness),
   }
@@ -52,18 +53,18 @@ export function fitReceiverGeometry(p: Project): Project {
 
   const deviceWidth = p.left.chassis.width + (p.right?.chassis.width ?? 0)
   const rackBudget = Math.min(p.rack.usableWidth - p.rack.installX,
-    p.rack.railSpacing - p.rack.railHoleDiameter - 2 * p.print.wall)
+    p.rack.railSpacing - p.rack.railHoleDiameter - 2 * designWall(p))
   // Try the existing offset first. Bring it toward the rack centre only if necessary.
   for (const offsetX of new Set([p.offsetX,0])) {
     const slack = rackBudget - 2 * Math.abs(offsetX) - deviceWidth
-    const floor = 2 * outerMin + (p.right ? centreMin : 0)
+    const floor = leftMin + rightMin + (p.right ? centreMin : 0)
     if (slack < floor) continue
     const extra = current.leftOuter + current.rightOuter + (p.right ? current.centreWidth : 0) - floor
     const fraction = extra > 0 ? Math.min(1,(slack-floor)/extra) : 0
     const shrink = (width: number, low: number) => Math.max(low,Math.floor((low+(width-low)*fraction+1e-8)*100)/100)
     const candidate: Project = {
       ...current, offsetX,
-      leftOuter: shrink(current.leftOuter,outerMin), rightOuter: shrink(current.rightOuter,outerMin),
+      leftOuter: shrink(current.leftOuter,leftMin), rightOuter: shrink(current.rightOuter,rightMin),
       centreWidth: p.right ? shrink(current.centreWidth,centreMin) : current.centreWidth,
     }
     if (errors(candidate).every(issue => baseline.has(issue.code))) return candidate

@@ -882,6 +882,7 @@
       ],
       "additionalProperties": false
     },
+    "fabrication": { "enum": ["cnc", "proof"] },
     "experimental": {
       "type": "boolean"
     },
