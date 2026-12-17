@@ -3,6 +3,7 @@ import { join } from 'node:path'
 import { defaultProject } from '../core/model.ts'
 import { benchFit, fitReceiverGeometry } from '../core/fit.ts'
 import { plan } from '../core/geometry.ts'
+import { createPreset, presets } from '../core/presets.ts'
 import { coupons, projectFiles } from '../core/export.ts'
 import { rfFixture, library, profile } from '../tests/fixture.mjs'
 
@@ -25,3 +26,10 @@ await save('examples/samson-bench',projectFiles(bench,library))
 await save('examples/shure-slxd4-dual',projectFiles(defaultProject(shure,shure),library))
 await save('examples/synthetic-mixed',projectFiles(rfFixture(),library))
 await save('prototypes/coupons',coupons(library))
+
+await save('examples/cnc-presets',Object.fromEntries(presets.map(item=>
+  [item.id+'.json',JSON.stringify(createPreset(item.id),null,2)+'\n'])))
+await save('examples/cnc-routing',{
+  'samson-rear.json': JSON.stringify({...createPreset('samson-cnc'),antennaTargets:{left:'rear',right:'rear'}},null,2)+'\n',
+  'shure-front.json': JSON.stringify({...createPreset('single'),antennaTargets:{left:'front'}},null,2)+'\n',
+})

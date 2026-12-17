@@ -1,5 +1,7 @@
-import { adapterIds, INTERFACE } from './model.ts'
+import { adapterFeatures, adapterIds, INTERFACE } from './model.ts'
 import type { AdapterId, Ear, Hole, Profile, Project, Vec } from './model.ts'
+import { resolveAntennaRouting } from './antenna.ts'
+import type { AntennaRoute } from './antenna.ts'
 
 export const joint = {
   rise: 2.5, root: 5, crown: 10, railStart: 3, rearPad: 16, lockDiameter: 3.4, lockOffset: 6,
@@ -15,7 +17,7 @@ export type Part = {
 export type Layout = {
   parts: Part[]; issues: Issue[]; occupied: number; remaining: number; leftClear: number; rightClear: number
   earWidths: [number, number]; frontBncAvailable: [boolean, boolean]
-  centreHalf: number; height: number; canExport: boolean
+  centreHalf: number; height: number; canExport: boolean; antennaRoutes?: AntennaRoute[]
 }
 export function holeValues(holes: Hole[]): Value[] {
   return holes.map(h => [h.u, h.z, h.diameter, h.head?.diameter ?? 0, h.head?.depth ?? 0])
@@ -38,19 +40,42 @@ export function designWall(p: Project) {
   return p.fabrication === 'cnc' ? 1.25 : p.print.wall
 }
 
+export function earWall(p: Project, side: 'left' | 'right') {
+  return integralEar(p,side) ? designWall(p) : p.print.wall
+}
+
+function featureThickness(p: Project, id: AdapterId, wall: number) {
+  const {holes,channels} = adapterFeatures(p,id)
+  const floor = Math.max(0,...holes.map(hole=>hole.head ? hole.head.depth + wall : 0))
+  if (!channels.length) return floor
+  const overlapsSocket = id === 'innerRight' && channels.some(z =>
+    near(z,p.adapterHeight/2,joint.crown/2+p.tolerance+p.channel.width/2+0.65+wall))
+  return Math.max(floor,p.channel.depth+wall+(overlapsSocket ? joint.rise : 0))
+}
+
 export function minimumAdapterWidths(p: Project) {
   const {pocketWidth,projectedHead} = earHardwareEnvelope(p.hardware)
   const separate = Math.max(pocketWidth,projectedHead) + 2 * p.print.wall
   const wall = designWall(p)
-  const centre = 2 * Math.max(joint.rise + wall, wall + joint.lockDiameter / 2) + p.tolerance
+  const half = Math.max(joint.rise + wall, wall + joint.lockDiameter / 2,
+    featureThickness(p,'innerLeft',wall),featureThickness(p,'innerRight',wall))
   return {
-    left: integralEar(p,'left') ? 5 : separate,
-    right: integralEar(p,'right') ? 5 : separate,
-    centre: p.fabrication === 'cnc' ? Math.max(8,centre) : centre,
+    left: Math.max(integralEar(p,'left') ? 5 : separate,featureThickness(p,'outerLeft',earWall(p,'left'))),
+    right: Math.max(integralEar(p,'right') ? 5 : separate,featureThickness(p,'outerRight',earWall(p,'right'))),
+    centre: Math.max(p.fabrication === 'cnc' ? 8 : 0,2 * half + p.tolerance),
   }
 }
 
 export function plan(p: Project): Layout {
+  if (!p.antennaTargets?.left && !p.antennaTargets?.right) return planGeometry(p)
+  const routing = resolveAntennaRouting(p,planGeometry)
+  const layout = planGeometry(routing.project)
+  const canExport = layout.canExport && !routing.issues.some(issue=>issue.severity==='error' ||
+    (issue.severity==='unverified' && !p.experimental))
+  return {...layout,issues:[...routing.issues,...layout.issues],canExport,antennaRoutes:routing.routes}
+}
+
+function planGeometry(p: Project): Layout {
   const issues: Issue[] = []
   const parts: Part[] = []
   const add = (severity: Severity, code: string, message: string) => issues.push({severity, code, message})
@@ -132,6 +157,10 @@ export function plan(p: Project): Layout {
       else error('height', message)
     }
     if (rack.depth !== null && y0 + depth > rack.depth) error('depth', `${profile.model} exceeds the available rack depth.`)
+    const availableDepth = rack.depth
+    if (availableDepth !== null && profile.connectors?.some(zone=>zone.face==='rear' && y0+depth+zone.projection>availableDepth)) {
+      error('connector-depth', `${profile.model} rear connectors and plugs exceed the available rack depth.`)
+    }
     if (!profile.orientations.includes('upright')) error('orientation', `${profile.model} does not specify upright mounting.`)
     if (!profile.verification.measured || profile.verification.synthetic) uncertain('profile', `${profile.model}: ${profile.provenance}`)
     if (!profile.frontPanel) uncertain('fascia', `${profile.model}: measure front panel overhang and offset.`)
@@ -139,7 +168,8 @@ export function plan(p: Project): Layout {
       const f = profile.frontPanel
       const frontX = x + f.x
       const crossesEars = (frontX < x1 || frontX + f.width > x4) && overlaps(y0 + f.y, f.depth, 0, y0)
-      if (crossesEars || frontX < -rack.panelWidth / 2 || frontX + f.width > rack.panelWidth / 2 ||
+      const exceedsRearWidth = f.y + f.depth > 0 && (frontX < -rack.usableWidth/2 || frontX+f.width > rack.usableWidth/2)
+      if (crossesEars || exceedsRearWidth || frontX < -rack.panelWidth / 2 || frontX + f.width > rack.panelWidth / 2 ||
           z0 + f.z < 0 || z0 + f.z + f.height > rack.unitHeight) {
         error('fascia-envelope', `${profile.model} front panel exceeds the envelope or intersects a rack ear.`)
       }
@@ -160,15 +190,15 @@ export function plan(p: Project): Layout {
     }
   }
 
-  const bounds: Record<AdapterId, [Profile | null, 'left' | 'right', number, number, 1 | -1, number]> = {
-    outerLeft: [left, 'left', p.leftOuter, x1, -1, 0],
-    innerLeft: [right ? left : null, 'right', centreHalf, x2, 1, 1],
-    innerRight: [right, 'left', centreHalf, x3, -1, 2],
-    outerRight: [right ?? left, 'right', p.rightOuter, x4, 1, 0],
+  const bounds: Record<AdapterId, [Profile | null, number, number, 1 | -1, number]> = {
+    outerLeft: [left, p.leftOuter, x1, -1, 0],
+    innerLeft: [right ? left : null, centreHalf, x2, 1, 1],
+    innerRight: [right, centreHalf, x3, -1, 2],
+    outerRight: [right ?? left, p.rightOuter, x4, 1, 0],
   }
   const labels = {outerLeft: 'Left outer adapter', innerLeft: 'Left centre adapter', innerRight: 'Right centre adapter', outerRight: 'Right outer adapter'}
   function adapter(id: AdapterId) {
-    const [profile, side, width, x, sign, role] = bounds[id]
+    const [profile, width, x, sign, role] = bounds[id]
     if (!profile) return
     const name = labels[id]
     const outerSide = id === 'outerLeft' ? 'left' : 'right'
@@ -177,12 +207,9 @@ export function plan(p: Project): Layout {
     const wall = separateEar ? print.wall : designWall(p)
     const {depth} = profile.chassis
     const length = role ? jointDepth : depth
-    const options = p.adapters[id]
-    const holes = options.mode === 'profile' ? profile.mounts[side] ?? [] : options.mode === 'custom' ? options.holes : []
-    const preferred = profile.cableChannelZ?.[side] ?? []
+    const {options,holes,channels,face:side} = adapterFeatures(p,id)
     const count = options.channels.length
     const fromProfile = options.channelSource === 'profile'
-    const channels = fromProfile ? preferred.slice(0,count) : options.channels
     if (count && fromProfile && channels.length < count) {
       error('cable-profile', `${name}: profile has fewer than ${count} suggested channels for the ${side} side. Enter channel heights manually or update the profile.`)
     }
@@ -194,7 +221,7 @@ export function plan(p: Project): Layout {
     if (integral && width < minimumWidths[outerSide]) {
       error('cnc-outer-width', `${name} requires at least ${minimumWidths[outerSide]} mm for the integral bracket review geometry.`)
     }
-    if (separateEar && (width < minimumWidths[outerSide] ||
+    if (separateEar && (width < Math.max(pocketWidth,projectedHead) + 2 * wall ||
         earZ.some(z => z < pocketWidth / 2 + wall || z > h - pocketWidth / 2 - wall))) {
       error('ear-pocket', `${name} lacks room for the ${hw.thread} ear fastener and its walls.`)
     }
@@ -282,7 +309,7 @@ export function plan(p: Project): Layout {
 
   function ear(options: Ear, index: 0 | 1, x: number, adapterW: number, sign: 1 | -1) {
     const integral = integralEar(p,index ? 'right' : 'left')
-    const wall = integral ? designWall(p) : print.wall
+    const wall = earWall(p,index ? 'right' : 'left')
     const name = index ? right ? 'Right rack ear' : 'Right blanking panel' : 'Left rack ear'
     const width = earWidths[index]
     const railX = sign * (sign * rack.railSpacing / 2 - x)
@@ -314,7 +341,7 @@ export function plan(p: Project): Layout {
           origin: [x + sign * bncX,-3,rack.panelHeight/2], size: [bnc.bodyDiameter,options.thickness+16,bnc.bodyDiameter]})
       }
     }
-    if (width > 110 && options.kind === 'printed') warn('wide-ear', `${name} has a long span. Use a shelf and consider a metal flange.`)
+    if (width > 110 && options.kind === 'printed') warn('wide-ear', integral ? `${name} has a long flange. Confirm stock size and support the receiver on a shelf.` : `${name} has a long span. Use a shelf and consider a metal flange.`)
     parts.push({id: index ? right ? 'ear-right' : 'blanking-panel' : 'ear-left', name, kind: options.kind === 'printed' ? 'printed' : 'metal',
       module: 'rf_ear', args: [width,rack.panelHeight,options.thickness,y0,adapterW,bossX,integral ? [] : earBoltZ,hw.clearance,hw.headDiameter,integral ? 0 : hw.headDepth,
         railX,rack.railHoleSpacing,rack.railHoleDiameter, options.frontBnc ? bncX : null,bnc.diameter,flat,

@@ -50,6 +50,7 @@ export type Hardware = {
 export type Project = {
   schemaVersion: 1
   fabrication?: 'cnc' | 'proof'
+  antennaTargets?: Partial<Record<'left' | 'right', 'front' | 'rear'>>
   interfaceVersion: string
   rack: {
     purpose?: 'bench'
@@ -71,6 +72,22 @@ export type Project = {
   rear: { enabled: boolean; ports: 0 | 1 | 2 | 3 | 4; setback: number; thickness: number; strainRelief: boolean }
   print: { material: 'PETG' | 'ASA' | 'nylon'; nozzle: number; wall: number }
   experimental: boolean
+}
+
+export function adapterMount(p: Project, id: AdapterId) {
+  const owner = id === 'outerLeft' || id === 'innerLeft' || (id === 'outerRight' && !p.right) ? 'left' : 'right'
+  const device = id === 'innerLeft' && !p.right ? null : p[owner]
+  const face: 'left' | 'right' = id === 'outerLeft' || id === 'innerRight' ? 'left' : 'right'
+  return {device,face,owner}
+}
+
+export function adapterFeatures(p: Project, id: AdapterId) {
+  const {device,face,owner} = adapterMount(p,id)
+  const options = p.adapters[id]
+  const holes = options.mode === 'profile' ? device?.mounts[face] ?? [] : options.mode === 'custom' ? options.holes : []
+  const offsets = device?.cableChannelZ?.[face] ?? []
+  const channels = options.channelSource === 'profile' ? offsets.slice(0,options.channels.length) : options.channels
+  return {device,face,owner,options,holes,channels,offsets}
 }
 
 const oneUnit = {unitHeight: 44.45, panelHeight: 43.66, railHoleSpacing: 31.75, railHoleDiameter: 7.2}

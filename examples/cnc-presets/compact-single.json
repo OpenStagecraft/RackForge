@@ -1,0 +1,151 @@
+{
+  "schemaVersion": 1,
+  "interfaceVersion": "RF-DT1",
+  "left": {
+    "schemaVersion": 1,
+    "id": "shure-slxd4",
+    "revision": 1,
+    "manufacturer": "Shure",
+    "model": "SLXD4",
+    "category": "wireless receiver",
+    "chassis": {
+      "width": 197,
+      "height": 42,
+      "depth": 152
+    },
+    "roundedHeight": false,
+    "frontPanel": null,
+    "massKg": null,
+    "mounts": {
+      "left": null,
+      "right": null,
+      "rear": null
+    },
+    "connectors": null,
+    "vents": null,
+    "recesses": null,
+    "antennas": {
+      "count": 2,
+      "connector": "BNC",
+      "location": "rear"
+    },
+    "orientations": [
+      "upright"
+    ],
+    "sources": [
+      {
+        "url": "https://www.shure.com/en-US/docs/guide/SLXD",
+        "title": "Shure system user guide"
+      }
+    ],
+    "provenance": "Supplied preliminary envelope. Confirm the dimensional convention against the receiver variant.",
+    "verification": {
+      "preliminary": true,
+      "measured": false,
+      "cadFit": false,
+      "testPrinted": false,
+      "fitTested": false,
+      "mechanicallyTested": false,
+      "synthetic": false
+    },
+    "cableChannelZ": {
+      "left": null,
+      "right": null
+    }
+  },
+  "right": null,
+  "rack": {
+    "unitHeight": 44.45,
+    "panelHeight": 43.66,
+    "railHoleSpacing": 31.75,
+    "railHoleDiameter": 7.2,
+    "panelWidth": 254,
+    "railSpacing": 236.5,
+    "usableWidth": 220,
+    "depth": null,
+    "installX": 1,
+    "installZ": 0.2
+  },
+  "leftOuter": 10,
+  "rightOuter": 10,
+  "centreWidth": 13.7,
+  "tolerance": 0.3,
+  "leftEar": {
+    "kind": "printed",
+    "thickness": 6,
+    "frontBnc": false
+  },
+  "rightEar": {
+    "kind": "printed",
+    "thickness": 6,
+    "frontBnc": false
+  },
+  "frontSetback": 6,
+  "hardware": {
+    "thread": "M3",
+    "clearance": 3.3,
+    "nutAF": 5.7,
+    "nutDepth": 2.7,
+    "nutAngle": 0,
+    "headDiameter": 6,
+    "headDepth": 0,
+    "retention": "captive",
+    "insertDiameter": 4.2,
+    "insertDepth": 5
+  },
+  "adapterHeight": 38,
+  "offsetX": 0,
+  "adapters": {
+    "outerLeft": {
+      "mode": "blank",
+      "holes": [],
+      "channels": [],
+      "reinforced": false
+    },
+    "innerLeft": {
+      "mode": "blank",
+      "holes": [],
+      "channels": [],
+      "reinforced": false
+    },
+    "innerRight": {
+      "mode": "blank",
+      "holes": [],
+      "channels": [],
+      "reinforced": false
+    },
+    "outerRight": {
+      "mode": "blank",
+      "holes": [],
+      "channels": [],
+      "reinforced": false
+    }
+  },
+  "channel": {
+    "width": 3.4,
+    "depth": 3,
+    "diameter": 2.5,
+    "bendRadius": 25
+  },
+  "bnc": {
+    "diameter": 13,
+    "flat": null,
+    "bodyDiameter": 18,
+    "maxPanel": 5
+  },
+  "frontCentre": false,
+  "rear": {
+    "enabled": false,
+    "ports": 0,
+    "setback": 46,
+    "thickness": 4,
+    "strainRelief": false
+  },
+  "print": {
+    "material": "PETG",
+    "nozzle": 0.4,
+    "wall": 1.6
+  },
+  "experimental": true,
+  "fabrication": "cnc"
+}

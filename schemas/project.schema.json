@@ -883,6 +883,14 @@
       "additionalProperties": false
     },
     "fabrication": { "enum": ["cnc", "proof"] },
+    "antennaTargets": {
+      "type": "object",
+      "properties": {
+        "left": { "enum": ["front", "rear"] },
+        "right": { "enum": ["front", "rear"] }
+      },
+      "additionalProperties": false
+    },
     "experimental": {
       "type": "boolean"
     },

@@ -81,8 +81,8 @@ export function hardwareList(p: Project, layout: Layout): string {
   const earScrews = 2 * (['left','right'] as const).filter(side=>!integralEar(p,side)).length
   const channelCount = layout.parts.filter(part => part.module === 'rf_cable').length
   const bncCount = layout.parts.filter(part => part.module === 'rf_bulkhead').length
-  const wing = p.rear.enabled ? 2 * Math.max(3,designWall(p)*2) : 0
-  const minimumLockLength = Math.ceil(p.centreWidth + wing + 5)
+  const lock = layout.parts.find(part=>part.module==='rf_bolt')
+  const minimumLockLength = Math.ceil(Number(lock?.args[0] ?? p.centreWidth) + 5)
   const lines = [
     '# Hardware and assembly notes', '',
     `RackForge ${GENERATOR}, ${p.interfaceVersion}, ${p.print.material}, ${p.print.nozzle} mm nozzle.`, '',

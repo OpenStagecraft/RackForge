@@ -73,7 +73,7 @@ export function cncReviewFiles(p: Project, library: string, stepScript: string, 
     '- Existing metal reference ears, drilling templates, electronics and fastener envelopes are excluded from the STEP parts.', '',
     '## Before ordering', '',
     ...blockers.map(note=>'- '+note),
-    ...layout.issues.filter(issue=>issue.severity==='unverified').map(issue=>'- '+issue.message),
+    ...layout.issues.filter(issue=>issue.severity==='unverified' || issue.code==='antenna-panel').map(issue=>'- '+issue.message),
     '- Inspect the STEP solids and reconcile them with the final drawing. Order a first article and physically verify fit, fasteners and support before any production batch.', '',
   ].join('\n')
   return {

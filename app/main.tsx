@@ -1,11 +1,13 @@
 import { useMemo, useState } from 'react'
 import type { ChangeEvent, ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { adapterIds, customProfile, defaultProject, GENERATOR, rackEnvelope, rackSizeOf, threadHardware } from '../core/model.ts'
+import { adapterIds, customProfile, GENERATOR, rackEnvelope, rackSizeOf, threadHardware } from '../core/model.ts'
 import type { AdapterId, Hole, Profile, Project, RackSize } from '../core/model.ts'
 import { projectProblem, readProfile, readProject } from '../core/io.ts'
-import { plan } from '../core/geometry.ts'
-import { benchFit, fitReceiverGeometry, selectReceiver, suggestBenchFit } from '../core/fit.ts'
+import { integralEar, plan } from '../core/geometry.ts'
+import { nativeAntenna } from '../core/antenna.ts'
+import { createPreset, presetProfiles, presets } from '../core/presets.ts'
+import { fitReceiverGeometry, selectReceiver, suggestBenchFit } from '../core/fit.ts'
 import { coupons, hardwareList, makeZip, projectFiles, proofComponents } from '../core/export.ts'
 import { cncReviewFiles } from '../core/cnc.ts'
 import library from '../cad/rackforge.scad?raw'
@@ -14,13 +16,16 @@ import cncRequirements from '../requirements-cnc.txt?raw'
 import { Preview } from './Preview.tsx'
 import './style.css'
 
-const profiles = Object.values(import.meta.glob<Profile>('../profiles/*.json',{eager:true,import:'default'}))
-const shure = profiles.find(p=>p.id==='shure-slxd4')!
-const samson = profiles.find(p=>p.id==='samson-ur7')!
+const otherProfiles = import.meta.glob<Profile>(
+  ['../profiles/*.json','!../profiles/samson-ur7.json','!../profiles/shure-slxd4.json'],
+  {eager:true,import:'default'},
+)
+const profiles = [...presetProfiles,...Object.values(otherProfiles)]
+  .sort((a,b)=>a.manufacturer.localeCompare(b.manufacturer) || a.model.localeCompare(b.model))
 const adapters: Record<AdapterId,string> = {outerLeft:'Left outer',innerLeft:'Left centre',innerRight:'Right centre',outerRight:'Right outer'}
 const mm = (n: number) => `${n.toFixed(2).replace(/\.?0+$/,'')} mm`
 const json = (value: unknown) => JSON.stringify(value,null,2)+'\n'
-const customStarter = (): Project => ({...defaultProject(customProfile(),null),fabrication:'cnc'})
+
 
 function download(name: string, data: string | Uint8Array, mime='text/plain') {
   const file = typeof data === 'string' ? data : Uint8Array.from(data).buffer
@@ -50,7 +55,7 @@ function Settings({title,children}: {title:string;children:ReactNode}) {
   return <details className="settings"><summary>{title}</summary><div className="settings-content">{children}</div></details>
 }
 function App() {
-  const [p,setProject] = useState(customStarter)
+  const [p,setProject] = useState(()=>createPreset('custom'))
   const [localProfiles,setLocalProfiles] = useState<Profile[]>([])
   const [notice,setNotice] = useState('')
   const [part,setPart] = useState('assembly.scad')
@@ -59,6 +64,8 @@ function App() {
   const [autoFit,setAutoFit] = useState(true)
   const [customRack,setCustomRack] = useState(false)
   const rackSize = customRack ? 'custom' : rackSizeOf(p.rack)
+  const separateEars = !integralEar(p,'left') || !integralEar(p,'right')
+  const loadedPreset = presets.find(item=>item.id===preset)
   const benchSuggestion = useMemo(()=>suggestBenchFit(p),[p])
   const problem = useMemo(()=>projectProblem(p),[p])
   const layout = useMemo(()=>plan(p),[p])
@@ -75,16 +82,13 @@ function App() {
     try { fn(); setNotice('') } catch (e) { setNotice(e instanceof Error ? e.message : String(e)) }
   }
   function choosePreset(value: string) {
-    setPreset(value)
+    const selected = presets.find(item=>item.id===value)
+    if (!selected) return
+    setPreset(selected.id)
     setNotice('')
-    const next = value === 'custom' ? customStarter()
-      : value === 'shure' || value === 'single' ? defaultProject(shure,value==='single' ? null : shure)
-        : defaultProject(samson,value==='mixed' ? shure : samson)
-    next.fabrication = value === 'samson' ? 'proof' : 'cnc'
-    if (value === 'samson') Object.assign(next,{leftOuter:5,rightOuter:5,centreWidth:9})
     setAutoFit(true)
     setCustomRack(false)
-    setProject(value === 'bench' ? benchFit(next) : value === 'samson' ? next : fitReceiverGeometry(next))
+    setProject(createPreset(selected.id))
   }
   function chooseRackSize(value: RackSize | 'custom') {
     setCustomRack(value === 'custom')
@@ -143,6 +147,20 @@ function App() {
     return <div className="receiver">
       <Select label={side==='left' ? 'Left receiver' : 'Right receiver'} options={items} value={key} onChange={select}/>
       {current && <p className="micro">{current.chassis.width} × {current.chassis.height} × {current.chassis.depth} mm · rev {current.revision} · {current.verification.synthetic ? 'synthetic' : current.verification.measured ? 'measured' : 'preliminary'}</p>}
+      {current && <Select label={side==='left' ? 'Left antenna location' : 'Right antenna location'}
+        value={p.antennaTargets?.[side] ?? nativeAntenna(current) ?? 'unknown'}
+        options={[...(nativeAntenna(current) ? [] : [['unknown','Unknown'] as [string,string]]),
+          ['front','Front'],['rear','Rear']]}
+        onChange={v=>editable(draft=>{
+          const antennaTargets = {...draft.antennaTargets}
+          if (v==='unknown' || v===nativeAntenna(draft[side])) delete antennaTargets[side]
+          else antennaTargets[side] = v as 'front'|'rear'
+          draft.antennaTargets = antennaTargets
+        })}/>}
+      {layout.antennaRoutes?.filter(route=>route.side===side).map(route=><p key={route.side} className="micro">
+        {route.channels} coax channels assigned for relocation.
+        {route.externalPanel ? ` Use a separate ${route.target} bulkhead panel.` : ` Uses the generated ${route.target} bulkhead openings.`}
+      </p>)}
       <Settings title="Dimensions and profile JSON">
         {current && <>
           <div className="fields">
@@ -174,6 +192,7 @@ function App() {
   }
   function adapterControls(key: AdapterId) {
     const a = p.adapters[key]
+    const autoChannels = layout.parts.filter(part=>part.id.startsWith(key+'-cable-')).length-a.channels.length
     const leftSide = key === 'outerLeft' || key === 'innerRight'
     const device = key.endsWith('Left') ? p.left : p.right ?? p.left
     const suggested = device.cableChannelZ?.[leftSide ? 'left' : 'right']
@@ -181,6 +200,7 @@ function App() {
     const defaultZ = [safeEdge,p.adapterHeight-safeEdge]
     const update = (index:number,change:(h:Hole)=>void) => editable(draft=>change(draft.adapters[key].holes[index]))
     return <Settings key={key} title={adapters[key]+' adapter'}>
+      {autoChannels > 0 && <p className="micro">Antenna relocation adds {autoChannels} {autoChannels===1 ? 'channel' : 'channels'} here.</p>}
       <div className="fields">
         <Select label="Mounting mode" value={a.mode} onChange={v=>editable(draft=>{draft.adapters[key].mode=v as typeof a.mode})}
           options={ [['blank','Solid drillable blank'],['custom','Custom hole pattern'],['profile','Device profile pattern']] }/>
@@ -221,8 +241,9 @@ function App() {
       <aside className="card configuration">
         <h2>Configuration</h2>
         <Select label="Load preset" value={preset} onChange={choosePreset}
-          options={ [['custom','Custom'],['shure','Dual Shure SLXD4'],['samson-cnc','Dual Samson UR7 · thin CNC review'],['samson','Dual Samson UR7 · legacy width study'],['bench','Dual Samson UR7 · bench model'],
-            ['mixed','Samson UR7 + Shure SLXD4'],['single','Single Shure + blanking panel'],...(preset==='imported' ? [['imported','Imported project'] as [string,string]] : [])] }/>
+          options={[...presets.map((item): [string,string]=>[item.id,item.label]),
+            ...(preset==='imported' ? [['imported','Imported project'] as [string,string]] : [])]}/>
+        {loadedPreset && preset !== 'custom' && <p className="micro">{loadedPreset.description}</p>}
         {receiver('left')}{receiver('right')}
         <Select label="Adapter design" value={p.fabrication ?? 'proof'}
           options={ [['cnc','Integrated CNC brackets'],['proof','Separate ears (legacy proof)']] }
@@ -257,18 +278,23 @@ function App() {
             {p.right && field('Centre assembly width (mm)',p.centreWidth,(d,v)=>{d.centreWidth=v})}
             {p.right && field('Dovetail fit (mm)',p.tolerance,(d,v)=>{d.tolerance=v})}
             {field('Adapter height (mm)',p.adapterHeight,(d,v)=>{d.adapterHeight=v})}
-            <Select label="Ear thread" value={p.hardware.thread} onChange={v=>editable(d=>{d.hardware=threadHardware(v as Project['hardware']['thread'])})}
-              options={ [['M3','M3'],['M4','M4'],['M5','M5']] }/>
-            <Select label="Ear retention" value={p.hardware.retention} onChange={v=>editable(d=>{d.hardware.retention=v as Project['hardware']['retention']})}
-              options={ [['captive','Side-loaded hex nut'],['insert','Heat set insert'],['metal','Custom metal hardware pilot']] }/>
-            {([
-              ['clearance','Screw clearance'],['nutAF','Nut across flats'],['nutDepth','Nut thickness'],['headDiameter','Head diameter'],
-              ['headDepth','Head recess depth'],['insertDiameter','Insert bore diameter'],['insertDepth','Insert seat depth'],
-            ] as const).map(([key,label])=>field(label+' (mm)',p.hardware[key],(d,v)=>{d.hardware[key]=v}))}
-            <Select label="Nut rotation" value={String(p.hardware.nutAngle)} onChange={v=>editable(d=>{d.hardware.nutAngle=v==='30'?30:0})} options={ [['0','0°'],['30','30°']] }/>
+            {separateEars && <>
+              <Select label="Ear thread" value={p.hardware.thread} onChange={v=>editable(d=>{d.hardware=threadHardware(v as Project['hardware']['thread'])})}
+                options={ [['M3','M3'],['M4','M4'],['M5','M5']] }/>
+              <Select label="Ear retention" value={p.hardware.retention} onChange={v=>editable(d=>{d.hardware.retention=v as Project['hardware']['retention']})}
+                options={ [['captive','Side-loaded hex nut'],['insert','Heat set insert'],['metal','Custom metal hardware pilot']] }/>
+              {([
+                ['clearance','Screw clearance'],['nutAF','Nut across flats'],['nutDepth','Nut thickness'],['headDiameter','Head diameter'],
+                ['headDepth','Head recess depth'],['insertDiameter','Insert bore diameter'],['insertDepth','Insert seat depth'],
+              ] as const).map(([key,label])=>field(label+' (mm)',p.hardware[key],(d,v)=>{d.hardware[key]=v}))}
+              <Select label="Nut rotation" value={String(p.hardware.nutAngle)} onChange={v=>editable(d=>{d.hardware.nutAngle=v==='30'?30:0})} options={ [['0','0°'],['30','30°']] }/>
+            </>}
             {(['leftEar','rightEar'] as const).map((key,index)=><fieldset key={key}>
               <legend>{key==='leftEar'?'Left ear':p.right?'Right ear':'Blanking panel'}</legend>
-              <Select label="Construction" value={p[key].kind} onChange={v=>editable(d=>{d[key].kind=v as 'printed'|'metal'})}
+              <Select label="Construction" value={p[key].kind} onChange={v=>setProject(old=>{
+                const next = {...old,[key]:{...old[key],kind:v as 'printed'|'metal'}}
+                return autoFit ? fitReceiverGeometry(next) : next
+              })}
                 options={ [['printed',p.fabrication==='cnc' ? 'Generated integral flange' : 'Printed part'],['metal','Reuse separate metal ear']] }/>
               {field('Flange thickness (mm)',p[key].thickness,(d,v)=>{d[key].thickness=v})}
               <Toggle checked={p[key].frontBnc} change={v=>editable(d=>{d[key].frontBnc=v})}
@@ -279,6 +305,8 @@ function App() {
         </Settings>
         {adapterIds.filter(key=>p.right || !key.startsWith('inner')).map(adapterControls)}
         <Settings title="Rear bracket and RF clearances">
+          {!p.rear.enabled && layout.parts.some(part=>part.id==='rear-bracket') &&
+            <p className="micro">Antenna relocation adds a rear bracket. Use the controls below to set your own bracket options.</p>}
           <Toggle checked={p.rear.enabled} change={v=>editable(d=>{d.rear.enabled=v})}>Add rear joining bracket</Toggle>
           <div className="fields">
             {p.rear.enabled && <>
@@ -318,6 +346,7 @@ function App() {
           <dl className="metrics">
             <div><dt>Assembly / usable width</dt><dd>{mm(layout.occupied)} / {mm(p.rack.usableWidth)}</dd></div>
             <div><dt>Remaining width</dt><dd>{mm(layout.remaining)}</dd></div>
+            <div><dt>Margin after installation clearance</dt><dd>{mm(2 * Math.min(layout.leftClear,layout.rightClear) - p.rack.installX)}</dd></div>
             <div><dt>Chassis / rack height</dt><dd>{mm(layout.height)} / {mm(p.rack.unitHeight)}</dd></div>
             <div><dt>Left / centre / right hardware</dt><dd>{mm(p.leftOuter)} / {mm(p.right?p.centreWidth:0)} / {mm(p.rightOuter)}</dd></div>
             <div><dt>Left / right ear width</dt><dd>{layout.earWidths.map(mm).join(' / ')}</dd></div>

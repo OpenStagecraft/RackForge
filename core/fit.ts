@@ -1,17 +1,10 @@
-import { designWall, joint, minimumAdapterWidths, plan } from './geometry.ts'
-import { adapterIds } from './model.ts'
-import type { AdapterId, Profile, Project } from './model.ts'
+import { earWall, joint, minimumAdapterWidths, plan } from './geometry.ts'
+import { adapterIds, adapterMount } from './model.ts'
+import type { Profile, Project } from './model.ts'
 
 const roundUp = (value: number, step: number) => Number((Math.ceil((value - 1e-9) / step) * step).toFixed(2))
 const widthCodes = new Set(['width','ear-width'])
 const errors = (p: Project) => plan(p).issues.filter(issue => issue.severity === 'error')
-
-function mountAt(p: Project, id: AdapterId) {
-  const owner = id === 'outerLeft' || id === 'innerLeft' || (id === 'outerRight' && !p.right) ? 'left' : 'right'
-  const device = id === 'innerLeft' && !p.right ? null : p[owner]
-  const face = id === 'outerLeft' || id === 'innerRight' ? 'left' as const : 'right' as const
-  return {device,face,owner}
-}
 
 export function selectReceiver(p: Project, side: 'left', receiver: Profile, autoFit: boolean): Project
 export function selectReceiver(p: Project, side: 'right', receiver: Profile | null, autoFit: boolean): Project
@@ -19,9 +12,13 @@ export function selectReceiver(p: Project, side: 'left' | 'right', receiver: Pro
   if (side === 'left' && !receiver) return p
   const next = side === 'left' && receiver ? {...p,left:receiver} : {...p,right:receiver}
   next.adapters = {...p.adapters}
+  if (p.antennaTargets) {
+    next.antennaTargets = {...p.antennaTargets}
+    delete next.antennaTargets[side]
+  }
   for (const id of adapterIds) {
-    const {device,face,owner} = mountAt(next,id)
-    const previous = mountAt(p,id)
+    const {device,face,owner} = adapterMount(next,id)
+    const previous = adapterMount(p,id)
     if (device === previous.device && owner === previous.owner) continue
     next.adapters[id] = {
       mode: device?.mounts[face]?.length ? 'profile' : 'blank',
@@ -35,25 +32,26 @@ export function selectReceiver(p: Project, side: 'left' | 'right', receiver: Pro
 
 export function fitReceiverGeometry(p: Project): Project {
   const limit = Math.min(p.left.chassis.height,p.right?.chassis.height ?? Infinity,p.rack.unitHeight - p.rack.installZ)
-  const minimum = minimumAdapterWidths(p)
+  const adapterHeight = limit > 0 ? Math.min(p.adapterHeight,limit) : p.adapterHeight
+  const minimum = minimumAdapterWidths({...p,adapterHeight})
   const leftMin = roundUp(minimum.left,0.01)
   const rightMin = roundUp(minimum.right,0.01)
   const centreMin = roundUp(minimum.centre,0.01)
   const current: Project = {
     ...p,
-    adapterHeight: limit > 0 ? Math.min(p.adapterHeight,limit) : p.adapterHeight,
+    adapterHeight,
     leftOuter: Math.max(p.leftOuter,leftMin),
     rightOuter: Math.max(p.rightOuter,rightMin),
     centreWidth: p.right ? Math.max(p.centreWidth,centreMin) : p.centreWidth,
     frontSetback: Math.max(p.frontSetback,p.leftEar.thickness,p.rightEar.thickness),
   }
   const issues = errors(current)
-  const baseline = new Set(issues.filter(issue => !widthCodes.has(issue.code)).map(issue => issue.code))
+  const baseline = new Set(issues.filter(issue => !widthCodes.has(issue.code)).map(issue => issue.code + issue.message))
   if (!issues.some(issue => widthCodes.has(issue.code))) return current
 
   const deviceWidth = p.left.chassis.width + (p.right?.chassis.width ?? 0)
   const rackBudget = Math.min(p.rack.usableWidth - p.rack.installX,
-    p.rack.railSpacing - p.rack.railHoleDiameter - 2 * designWall(p))
+    p.rack.railSpacing - p.rack.railHoleDiameter - 2 * Math.max(earWall(p,'left'),earWall(p,'right')))
   // Try the existing offset first. Bring it toward the rack centre only if necessary.
   for (const offsetX of new Set([p.offsetX,0])) {
     const slack = rackBudget - 2 * Math.abs(offsetX) - deviceWidth
@@ -67,7 +65,7 @@ export function fitReceiverGeometry(p: Project): Project {
       leftOuter: shrink(current.leftOuter,leftMin), rightOuter: shrink(current.rightOuter,rightMin),
       centreWidth: p.right ? shrink(current.centreWidth,centreMin) : current.centreWidth,
     }
-    if (errors(candidate).every(issue => baseline.has(issue.code))) return candidate
+    if (errors(candidate).every(issue => baseline.has(issue.code + issue.message))) return candidate
   }
   return current
 }
