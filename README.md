@@ -46,7 +46,7 @@ Use [MEASUREMENT_GUIDE.md](MEASUREMENT_GUIDE.md) and [docs/PHYSICAL_VALIDATION.m
 
 | Area | Contents |
 | --- | --- |
-| `app/` | React controls and interactive SVG planning preview |
+| `app/` | React controls and interactive assembly preview |
 | `core/` | Project data, fit rules, component placement and packaging |
 | `cad/` | Shared OpenSCAD solids |
 | `profiles/`, `schemas/` | Versioned profile records and JSON contracts |

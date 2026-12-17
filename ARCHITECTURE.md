@@ -10,7 +10,7 @@ The initial plan has two slots, with the second optionally a panel. A layout pas
 
 1. AJV admits project and profile JSON against Draft 7 schemas. Projects carry profile snapshots. A changed database profile cannot silently change an older export.
 2. The planner applies rack, device, part and feature rules. It returns placed component parameters and a set of errors, warnings and unverified observations. Errors always block manufacturing exports. Unverified observations require experimental mode.
-3. The SVG preview consumes component bounds and placement from the planner. The projected blocks can be rotated, highlighted and exploded. Shape fidelity belongs to the assembly SCAD.
+3. The canvas preview uses planner bounds, face cutouts and reference fasteners. Orthographic projection and a per-pixel depth buffer resolve visibility for every surface. The same depth result drives click selection. The assembly SCAD contains the full part geometry.
 4. The exporter emits trusted module calls with numerical or validated data arguments. The app downloads individual files or a ZIP. The CLI invokes the same TypeScript and loads the same library from disk.
 
 The browser is static. Files stay in the browser unless the user separately transfers them. The production bundle supports relative asset paths. Receiver offsets are bottom aligned. The rack preset uses a centered row plus a programmable lateral offset. Profile connector zones and recesses use face coordinates defined in [DEVICE_PROFILES.md](DEVICE_PROFILES.md). Side keepouts are conservative. Chassis recesses are recorded for future features. The planner does not route cables in 3D or model structural loads.

@@ -84,35 +84,12 @@ export function fastenerFaces(part: Part, exploded: boolean, hasRightReceiver: b
 export function horizontalSlotOutline(diameter: number, travel: number): [number,number][] {
   const points: [number,number][] = []
   const r = diameter/2
+  const last = travel ? 12 : 11
   for (const sign of [1,-1]) {
-    for (let i=0; i<=12; i++) {
+    for (let i=0; i<=last; i++) {
       const a = -Math.PI/2 + Math.PI*i/12 + (sign===-1 ? Math.PI : 0)
       points.push([sign*travel/2+r*Math.cos(a),r*Math.sin(a)])
     }
   }
   return points
-}
-
-export type Bounds = {min:Vec; max:Vec}
-export function previewBounds(corners: Vec[]): Bounds {
-  const x = corners.map(p=>p[0]), y = corners.map(p=>p[1]), z = corners.map(p=>p[2])
-  return {min:[Math.min(...x),Math.min(...y),Math.min(...z)],max:[Math.max(...x),Math.max(...y),Math.max(...z)]}
-}
-
-export function occludes(point: Vec, towardCamera: Vec, bounds: Bounds): boolean {
-  let entry = 0.025
-  let exit = Infinity
-  for (let i=0; i<3; i++) {
-    const direction = towardCamera[i]
-    if (Math.abs(direction)<1e-8) {
-      if (point[i]<=bounds.min[i] || point[i]>=bounds.max[i]) return false
-      continue
-    }
-    const a = (bounds.min[i]-point[i])/direction
-    const b = (bounds.max[i]-point[i])/direction
-    entry = Math.max(entry,Math.min(a,b))
-    exit = Math.min(exit,Math.max(a,b))
-    if (entry>=exit) return false
-  }
-  return entry<exit
 }

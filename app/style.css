@@ -33,7 +33,6 @@ legend,.muted,.micro{color:var(--muted)}
 .section-title{display:flex;justify-content:space-between;align-items:flex-start;gap:.65rem}
 .section-title h2{margin-bottom:.25rem}
 .model{display:block;width:100%;height:clamp(215px,33vw,365px);background-color:#111c26;background-image:radial-gradient(#43576a 0.8px,transparent 0.8px);background-size:19px 19px;border:1px solid var(--line);border-radius:8px}
-.model polygon{cursor:pointer}
 .viewer-tools,.export-actions,.export-row{display:flex;align-items:end;gap:.5rem;flex-wrap:wrap;margin:.5rem 0}
 .viewer-tools label{flex:1 1 160px}
 .export-row label{flex:1 1 190px;margin:0}
