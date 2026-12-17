@@ -1,0 +1,165 @@
+#!/usr/bin/env python3
+"""Build exact solid STEP review models from a RackForge CNC manifest."""
+import argparse
+import json
+import re
+from pathlib import Path
+from tempfile import TemporaryDirectory
+
+import cadquery as cq
+
+E = 0.025
+X = cq.Vector(1, 0, 0)
+Y = cq.Vector(0, 1, 0)
+
+
+def box(w, d, h, x=0, y=0, z=0):
+    return cq.Solid.makeBox(w, d, h, cq.Vector(x, y, z))
+
+
+def bore(diameter, length, x, y, z, axis):
+    return cq.Solid.makeCylinder(diameter / 2, length, cq.Vector(x, y, z), axis)
+
+
+def xz_wire(points, y):
+    return cq.Wire.makePolygon([cq.Vector(x, y, z) for x, z in points], close=True)
+
+
+def xz_prism(points, y, length):
+    return cq.Solid.extrudeLinear(xz_wire(points, y), [], Y * length)
+
+
+def channel(length, z, width, depth):
+    # Same nominal section as the fit proof. A machinist supplies end relief.
+    inset = max(0, depth - width / 2)
+    tool = bore(width, length + 2 * E, inset, -E, z, Y)
+    tool = tool.fuse(box(inset + E, length + 2 * E, width, -E, -E, z - width / 2))
+    return tool.intersect(box(depth + E, length + 2 * E, 2 * width, -E, -E, z - width))
+
+
+def cut_bnc(shape, x, y, z, diameter, flat, length):
+    tool = bore(diameter, length, x, y, z, Y)
+    if flat > 0:
+        tool = tool.intersect(box(diameter + flat, length + 2 * E, diameter * 2,
+                                  x - diameter, y - E, z - diameter))
+    return shape.cut(tool)
+
+
+def adapter(p, taps):
+    w, d, h = p["width"], p["length"], p["height"]
+    b, root_width, crown_width, first = p["dovetail"]
+    fit, z = p["fit"], h / 2
+    last = p["rail_end"]
+    shape = box(w, d, h)
+    if p["role"] == 1:
+        root, tip = root_width / 2, crown_width / 2
+        outline = [(w - E, z - root), (w + b, z - tip), (w + b, z + tip), (w - E, z + root)]
+        shape = shape.fuse(xz_prism(outline, first, last - first))
+    elif p["role"] == 2:
+        root, tip = root_width / 2 + fit, crown_width / 2 + fit
+
+        def outline(flare):
+            return [(w - b, z - tip - flare), (w + fit + E, z - root - flare),
+                    (w + fit + E, z + root + flare), (w - b, z + tip + flare)]
+
+        shape = shape.cut(xz_prism(outline(0), -E, last + fit + E))
+        lead = cq.Solid.makeLoft([xz_wire(outline(0.45), -E), xz_wire(outline(0), 2)], ruled=True)
+        shape = shape.cut(lead)
+    if taps:
+        for z in p["ear_z"]:
+            shape = shape.cut(bore(taps["drillDiameter"], taps["modelDepth"] + E, w / 2, -E, z, Y))
+    else:
+        for z in p["lock_z"]:
+            shape = shape.cut(bore(p["lock_diameter"], w + 2 * E, -E, p["lock_y"], z, X))
+    for y, z, diameter, head, depth in p["device_holes"]:
+        shape = shape.cut(bore(diameter, w + 2 * E, -E, y, z, X))
+        if depth:
+            shape = shape.cut(bore(head, depth + E, w - depth, y, z, X))
+    for z in p["channel_z"]:
+        shape = shape.cut(channel(d, z, p["channel_width"], p["channel_depth"]))
+    return shape
+
+
+def ear(p, _):
+    w, t, h, setback = p["width"], p["thickness"], p["height"], p["setback"]
+    shape = box(w, t, h)
+    if setback > t:
+        shape = shape.fuse(box(p["adapter_width"], setback - t + E, h, 0, t - E))
+    for z in p["bolt_z"]:
+        shape = shape.cut(bore(p["ear_diameter"], setback + 2 * E, p["boss_x"], -E, z, Y))
+        if p["head_depth"]:
+            shape = shape.cut(bore(p["head_diameter"], p["head_depth"] + E, p["boss_x"], -E, z, Y))
+    for z in [h / 2 - p["rail_spacing"] / 2, h / 2 + p["rail_spacing"] / 2]:
+        shape = shape.cut(bore(p["rail_diameter"], t + 2 * E, p["rail_x"], -E, z, Y))
+    if p["bnc_x"] is not None:
+        shape = cut_bnc(shape, p["bnc_x"], -E, h / 2, p["bnc_diameter"], p["bnc_flat"], t + 2 * E)
+    for z in p["channel_z"]:
+        shape = shape.cut(channel(setback, z, p["channel_width"], p["channel_depth"]))
+    return shape
+
+
+def rear(p, _):
+    w, h, t, run = p["width"], p["height"], p["thickness"], p["run"]
+    centre, wing = p["centre_width"], p["wing"]
+    zlow, zhigh = p["wing_z"]
+    shape = box(w, t, h, 0, run)
+    for x in [(w - centre) / 2 - wing, (w + centre) / 2]:
+        shape = shape.fuse(box(wing, run + E, zhigh - zlow, x, 0, zlow))
+    for z in p["lock_z"]:
+        shape = shape.cut(bore(p["lock_diameter"], w + 2 * E, -E, p["lock_y"], z, X))
+    for x in p["port_x"]:
+        shape = cut_bnc(shape, x, run - E, h / 2, p["bnc_diameter"], p["bnc_flat"], t + 2 * E)
+    if p["strain_relief"]:
+        for x in [w / 2 - 7, w / 2 + 7]:
+            for z in [4, h - 4]:
+                for dx in [-1.5, 1.5]:
+                    shape = shape.cut(bore(2.8, t + 2 * E, x + dx, run - E, z, Y))
+                shape = shape.cut(box(3, t + 2 * E, 2.8, x - 1.5, run - E, z - 1.4))
+    return shape
+
+
+BUILD = {"rf_adapter": adapter, "rf_ear": ear, "rf_rear": rear}
+
+
+def check_solid(solid, bounds, filename):
+    if len(solid.Solids()) != 1 or not solid.isValid() or solid.Volume() <= 0:
+        raise ValueError(f"{filename}: expected one valid, nonempty solid")
+    bb = solid.BoundingBox()
+    if any(abs(a - b) > 0.02 for a, b in zip((bb.xlen, bb.ylen, bb.zlen), bounds)):
+        raise ValueError(f"{filename}: solid bounds differ from the layout")
+
+
+def export_parts(data, output):
+    if data.get("schemaVersion") != 1 or data.get("purpose") != "cnc-review" or data.get("units") != "mm":
+        raise ValueError("Expected a RackForge CNC review manifest in millimetres")
+    output.mkdir(parents=True, exist_ok=True)
+    filenames = set()
+    with TemporaryDirectory(dir=output) as scratch:
+        for part in data["parts"]:
+            if not re.fullmatch(r"[a-zA-Z][a-zA-Z0-9-]{0,79}", part["id"]) or part["handedness"] not in (1, -1):
+                raise ValueError("Invalid component identifier or handedness")
+            filename = f"{part['id']}.step"
+            if filename in filenames:
+                raise ValueError(f"Duplicate component {filename}")
+            filenames.add(filename)
+            solid = BUILD[part["module"]](part["parameters"], part["taps"]).clean()
+            if part["handedness"] == -1:
+                solid = solid.mirror("YZ")
+            check_solid(solid, part["bounds"], filename)
+            target = Path(scratch) / filename
+            solid.exportStep(str(target))
+            reloaded = cq.importers.importStep(str(target)).val()
+            check_solid(reloaded, part["bounds"], filename)
+            if abs(reloaded.Volume() - solid.Volume()) > max(0.001, 1e-6 * solid.Volume()):
+                raise ValueError(f"{filename}: STEP round trip changed the volume")
+        for filename in sorted(filenames):
+            (Path(scratch) / filename).replace(output / filename)
+            print(filename)
+
+
+if __name__ == "__main__":
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("manifest", type=Path)
+    cli.add_argument("output", type=Path)
+    args = cli.parse_args()
+    export_parts(json.loads(args.manifest.read_text(encoding="utf-8")), args.output)

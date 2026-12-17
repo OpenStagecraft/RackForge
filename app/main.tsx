@@ -7,7 +7,10 @@ import { projectProblem, readProfile, readProject } from '../core/io.ts'
 import { plan } from '../core/geometry.ts'
 import { benchFit, fitReceiverGeometry, selectReceiver, suggestBenchFit } from '../core/fit.ts'
 import { coupons, hardwareList, makeZip, projectFiles } from '../core/export.ts'
+import { cncReviewFiles } from '../core/cnc.ts'
 import library from '../cad/rackforge.scad?raw'
+import cncStepScript from '../cad/cnc-step.py?raw'
+import cncRequirements from '../requirements-cnc.txt?raw'
 import { Preview } from './Preview.tsx'
 import './style.css'
 
@@ -212,7 +215,7 @@ function App() {
   }
   return <>
     <header className="mast"><div><span className="brand-mark" aria-hidden="true">▰</span><h1>RackForge</h1><span className="tag">v{GENERATOR} prototype</span></div>
-      <p>Configure modular rack adapters and export printable CAD.</p></header>
+      <p>Design modular rack adapters, print a fit proof, and prepare metal parts for CNC review.</p></header>
     <main>
       <aside className="card configuration">
         <h2>Configuration</h2>
@@ -289,7 +292,7 @@ function App() {
           </div>
           <p className="micro">RF-DT1 occupies the centre BNC barrel space. Use a wide rack ear or a separate RF panel.</p>
         </Settings>
-        <Settings title="Print assumptions">
+        <Settings title="Plastic fit proof settings">
           <div className="fields">
             <Select label="Material" value={p.print.material} onChange={v=>editable(d=>{d.print.material=v as Project['print']['material']})}
               options={ [['PETG','PETG'],['ASA','ASA'],['nylon','Nylon']] }/>
@@ -297,7 +300,7 @@ function App() {
             {field('Minimum wall (mm)',p.print.wall,(d,v)=>{d.print.wall=v})}
           </div>
         </Settings>
-        <Toggle checked={p.experimental} change={v=>editable(d=>{d.experimental=v})}>Allow unverified prototype exports</Toggle>
+        <Toggle checked={p.experimental} change={v=>editable(d=>{d.experimental=v})}>Allow exports for unverified fit proofs and CNC review</Toggle>
         <label>Load project JSON<input type="file" accept=".json,application/json" onChange={e=>void importFile(e,'project')}/></label>
       </aside>
       <div className="results">
@@ -325,9 +328,10 @@ function App() {
             .map((issue,i)=><li className={'issue '+issue.severity} key={i}><strong>{issue.severity}</strong> {issue.message}</li>)}</ul>
         </section>
         <section className="card exports">
-          <h2>Manufacturing files</h2>
+          <h2>Plastic fit proof</h2>
+          <p className="micro">Check dimensions, screw access and assembly with the equipment independently supported.</p>
           <div className="export-actions">
-            <button type="button" className="primary" disabled={!configured} onClick={()=>action(()=>download('rackforge-project.zip',makeZip(projectFiles(p,library)),'application/zip'))}>Download CAD package</button>
+            <button type="button" disabled={!configured} onClick={()=>action(()=>download('rackforge-fit-proof.zip',makeZip(projectFiles(p,library)),'application/zip'))}>Download fit proof package</button>
             <button type="button" onClick={()=>download('project.json',json(p),'application/json')}>Save project JSON</button>
           </div>
           <div className="export-row">
@@ -342,6 +346,16 @@ function App() {
           <details><summary>Hardware and assembly notes</summary><pre>{hardwareList(p,layout)}</pre></details>
           <p className="micro">Open a component SCAD in OpenSCAD, render it, then export STL. Use a rack shelf for receiver support during fit checks.</p>
           {notice && <p role="status" className="issue">{notice}</p>}
+        </section>
+        <section className="card exports">
+          <h2>CNC machining review</h2>
+          <p>Prepare a metal version after checking fit. The review package includes part dimensions, machining notes and a local STEP exporter. It calls out the tapped front holes and the dovetail undercut for shop review.</p>
+          <div className="export-actions">
+            <button type="button" className="primary" disabled={!configured}
+              onClick={()=>action(()=>download('rackforge-cnc-review.zip',makeZip(cncReviewFiles(p,library,cncStepScript,cncRequirements)),'application/zip'))}>Download CNC review package</button>
+          </div>
+          <p className="micro">Generate the STEP solids locally using the package instructions. Submit individual STEP files with approved drawings to your machining service after measuring the hardware and getting a shop review.</p>
+          {!configured && <p className="micro">Resolve blocking fit checks to enable CNC review exports.</p>}
         </section>
       </div>
     </main>

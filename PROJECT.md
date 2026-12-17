@@ -13,3 +13,5 @@ The 449 mm UR7 example preserves the manufacturer's rounded 45 mm height. It fai
 ## Licensing recommendation
 
 Consider MIT for application code and CERN-OHL-P-2.0 for the hardware CAD and interface specification. Consider CC0-1.0 for contributed measurement records after confirming contributor consent. Decide scope, SPDX identifiers and contribution terms before public release. No final licence has been selected.
+
+The installation workflow now targets CNC machined metal after a supported plastic fit proof. The CNC review package includes a native STEP exporter and identifies unresolved fixture, tolerance, tooling and fastener decisions. See [CNC_MACHINING.md](CNC_MACHINING.md).

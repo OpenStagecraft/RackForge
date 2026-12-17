@@ -1,6 +1,6 @@
 // RackForge 0.1.1 • Left outer adapter
 // Mating interface: RF-DT1 • units: mm
-// Prototype geometry. Independently verify fit and mechanical performance.
+// Plastic fit proof. Keep equipment independently supported during fit checks.
 // Left: synthetic-197-42-152 revision 1 | right: synthetic-204-43-169 revision 1
 // Print: PETG, 0.4 mm nozzle, 1.6 mm minimum wall.
 

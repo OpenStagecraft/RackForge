@@ -14,7 +14,8 @@
     "test": "node --import tsx --experimental-test-isolation=none --test tests/*.test.mjs",
     "test:mesh": "node --import tsx scripts/mesh.mjs",
     "generate": "node --import tsx scripts/generate.mjs",
-    "examples": "node --import tsx scripts/examples.mjs"
+    "examples": "node --import tsx scripts/examples.mjs",
+    "generate:cnc": "node --import tsx scripts/generate-cnc.mjs"
   },
   "dependencies": {
     "ajv": "8.18.0",

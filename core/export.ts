@@ -26,7 +26,7 @@ function header(title: string, p?: Project) {
   return [
     '// RackForge ' + GENERATOR + ' • ' + comment(title),
     '// Mating interface: ' + INTERFACE + ' • units: mm',
-    '// Prototype geometry. Independently verify fit and mechanical performance.',
+    '// Plastic fit proof. Keep equipment independently supported during fit checks.',
     ...(p ? [`// Left: ${profile('left')} | right: ${profile('right')}`,
       `// Print: ${p.print.material}, ${p.print.nozzle} mm nozzle, ${p.print.wall} mm minimum wall.`] : []),
     '',
@@ -53,6 +53,11 @@ function standalone(part: Part): string {
   const local = `${part.module}(${names.join(', ')});`
   // Preserve final handedness in each standalone part.
   return declaration + '\n\n' + (part.sign === -1 ? 'mirror([1, 0, 0]) ' : '') + local + '\n'
+}
+export function partParameters(part: Part): Record<string,Value> {
+  const names = parameters[part.module]
+  if (!names || names.length !== part.args.length) throw new Error('Missing CAD parameter names for ' + part.id)
+  return Object.fromEntries(names.map((name,i)=>[name,part.args[i]]))
 }
 export function assemblySource(p: Project, layout: Layout, library: string): string {
   const lines = layout.parts.filter(part => part.module !== 'rf_template').map(part => {
@@ -96,7 +101,7 @@ export function hardwareList(p: Project, layout: Layout): string {
     '', 'Attach each adapter independently using existing receiver holes. Recess centre screw heads flush.',
     'Slide the assembled receivers together from the front of the female track. Install both rear through bolts.',
     'Slide the assembly into the rack with rear support in place. Reverse these steps for service.',
-    '', 'Use dense material at mounting pads and joint features. RackForge geometry has no physical fit or load certification.', '',
+    '', 'Use plastic parts to check fit with independent rack support. Review the CNC version and validate the final assembly before relying on it to support equipment.', '',
     ...layout.issues.map(issue => `- **${issue.severity}**: ${issue.message}`), '',
   ]
   return lines.join('\n')

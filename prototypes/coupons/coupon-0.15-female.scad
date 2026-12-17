@@ -1,6 +1,6 @@
 // RackForge 0.1.1 • coupon-0.15-female
 // Mating interface: RF-DT1 • units: mm
-// Prototype geometry. Independently verify fit and mechanical performance.
+// Plastic fit proof. Keep equipment independently supported during fit checks.
 
 // RackForge modular geometry. All dimensions in mm.
 // Local adapter: +X away from chassis, +Y aft, +Z up.

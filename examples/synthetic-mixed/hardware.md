@@ -18,7 +18,7 @@ Attach each adapter independently using existing receiver holes. Recess centre s
 Slide the assembled receivers together from the front of the female track. Install both rear through bolts.
 Slide the assembly into the rack with rear support in place. Reverse these steps for service.
 
-Use dense material at mounting pads and joint features. RackForge geometry has no physical fit or load certification.
+Use plastic parts to check fit with independent rack support. Review the CNC version and validate the final assembly before relying on it to support equipment.
 
 - **unverified**: Bench fixture: Synthetic holes for automated CAD checks. No relationship to any receiver.
 - **unverified**: Bench fixture: Synthetic holes for automated CAD checks. No relationship to any receiver.

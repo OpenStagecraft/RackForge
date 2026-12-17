@@ -1,6 +1,6 @@
 // RackForge 0.1.1 • Left centre adapter
 // Mating interface: RF-DT1 • units: mm
-// Prototype geometry. Independently verify fit and mechanical performance.
+// Plastic fit proof. Keep equipment independently supported during fit checks.
 // Left: samson-ur7 revision 1 | right: samson-ur7 revision 1
 // Print: PETG, 0.4 mm nozzle, 1.6 mm minimum wall.
 
