@@ -25,7 +25,9 @@ try {
   })
   if (run.error || run.status !== 0) {
     const report = run.error?.message ?? run.stderr
-    throw new Error(`STEP generation failed. Review files are in ${destination}. Install the requirements for ${python}.\n${report}`)
+    const setup = run.error || /No module named ['"]cadquery/.test(report)
+      ? ` Install the requirements for ${python}.` : ''
+    throw new Error(`STEP generation failed. Review files are in ${destination}.${setup}\n${report}`)
   }
   console.log(run.stdout.trim())
   console.log(`CNC review package with STEP solids written to ${destination}`)

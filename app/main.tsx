@@ -349,7 +349,7 @@ function App() {
         </section>
         <section className="card exports">
           <h2>CNC machining review</h2>
-          <p>Prepare a metal version after checking fit. The review package includes part dimensions, machining notes and a local STEP exporter. It calls out the tapped front holes and the dovetail undercut for shop review.</p>
+          <p>Prepare a metal version after checking fit. The STEP exporter combines each generated rack ear and outer adapter into one bracket. If you reuse an existing ear, its separate adapter retains tap pilots for the attachment screws.</p>
           <div className="export-actions">
             <button type="button" className="primary" disabled={!configured}
               onClick={()=>action(()=>download('rackforge-cnc-review.zip',makeZip(cncReviewFiles(p,library,cncStepScript,cncRequirements)),'application/zip'))}>Download CNC review package</button>

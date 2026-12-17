@@ -22,12 +22,13 @@ From the repository you can generate the review package and STEP files in one co
 RACKFORGE_CAD_PYTHON=.venv/bin/python npm run generate:cnc -- project.json out/cnc
 ```
 
-The exporter builds one native solid per component from the project parameters. Existing metal reference ears, electronics, fasteners and drilling templates are excluded. The CLI reloads each STEP and checks that it is still one valid solid with the expected bounds and volume.
+The exporter builds one native solid per machined component. Each generated outer bracket includes its rack flange in the same STEP. The assembly SCAD and its dimension sheet describe the separate parts used for the plastic fit proof. Existing metal reference ears, electronics, fasteners and drilling templates are excluded. The CLI reloads each STEP and checks that it is still one valid solid with the expected bounds and volume. Use a fresh output folder when replacing a package with a different set of STEP parts.
 
 ## Review with your shop
 
-- **Outer adapters.** The STEP shows pilot bores for the specified tapped front holes. The drawing needs the thread callout, usable thread depth, required screw engagement and bottom clearance. Check that the chassis screws clear the tapped holes and associated hardware.
-- **Centre pair.** The RF-DT1 socket is an undercut with a stop. Ask the machinist to confirm tool approach, the internal corner radius, end relief and finish allowances for both halves. Get an agreed tolerance stack for clearance and movement before purchasing. A shop that cannot reach the undercut may need an open ended socket or a separately bolted centre design.
+- **Integral outer brackets.** The rack flange and chassis adapter share one solid. Both sets of holes are clearance holes. Chassis screws use the receiver's existing threads and rack screws use the rails or separate nuts. Confirm the inside corner radius, chassis screw access and the stock needed for the flange with the shop.
+- **Reused metal ears.** The separate outer adapter retains pilot bores for the ear screws. The drawing needs the thread callout, usable thread depth, required screw engagement and bottom clearance. Check that the chassis screws clear this hardware.
+- **Centre pair.** The RF-DT1 socket is an undercut with a stop. The locks and optional rear bracket use through bolts and separate nuts. Ask the machinist to confirm tool approach, internal corner radius, end relief and finish allowances for both halves. Get an agreed tolerance stack for clearance and movement before purchasing. A shop that cannot reach the undercut may need an open ended socket or a separately bolted centre design.
 - **RF paths.** The STEP uses straight U-shaped grooves with the fit proof's nominal section. Specify deburring, end relief and surface treatment where cable and chassis make contact. Printed flares and lightening recesses are omitted.
 - **Mounting and support.** Request a first article, then check the assembled mount with the intended fasteners, rack and rear support. Machining the parts does not establish a load rating.
 

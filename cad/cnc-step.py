@@ -45,12 +45,12 @@ def cut_bnc(shape, x, y, z, diameter, flat, length):
     return shape.cut(tool)
 
 
-def adapter(p, taps):
+def adapter(p, taps, *, cut_channels=True, overlap=0):
     w, d, h = p["width"], p["length"], p["height"]
     b, root_width, crown_width, first = p["dovetail"]
     fit, z = p["fit"], h / 2
     last = p["rail_end"]
-    shape = box(w, d, h)
+    shape = box(w, d + overlap, h, 0, -overlap)
     if p["role"] == 1:
         root, tip = root_width / 2, crown_width / 2
         outline = [(w - E, z - root), (w + b, z - tip), (w + b, z + tip), (w - E, z + root)]
@@ -68,33 +68,36 @@ def adapter(p, taps):
     if taps:
         for z in p["ear_z"]:
             shape = shape.cut(bore(taps["drillDiameter"], taps["modelDepth"] + E, w / 2, -E, z, Y))
-    else:
+    elif p["role"] != 0:
         for z in p["lock_z"]:
             shape = shape.cut(bore(p["lock_diameter"], w + 2 * E, -E, p["lock_y"], z, X))
     for y, z, diameter, head, depth in p["device_holes"]:
         shape = shape.cut(bore(diameter, w + 2 * E, -E, y, z, X))
         if depth:
             shape = shape.cut(bore(head, depth + E, w - depth, y, z, X))
-    for z in p["channel_z"]:
-        shape = shape.cut(channel(d, z, p["channel_width"], p["channel_depth"]))
+    if cut_channels:
+        for z in p["channel_z"]:
+            shape = shape.cut(channel(d, z, p["channel_width"], p["channel_depth"]))
     return shape
 
 
-def ear(p, _):
+def ear(p, _, *, separate=True, cut_channels=True):
     w, t, h, setback = p["width"], p["thickness"], p["height"], p["setback"]
     shape = box(w, t, h)
     if setback > t:
         shape = shape.fuse(box(p["adapter_width"], setback - t + E, h, 0, t - E))
-    for z in p["bolt_z"]:
-        shape = shape.cut(bore(p["ear_diameter"], setback + 2 * E, p["boss_x"], -E, z, Y))
-        if p["head_depth"]:
-            shape = shape.cut(bore(p["head_diameter"], p["head_depth"] + E, p["boss_x"], -E, z, Y))
+    if separate:
+        for z in p["bolt_z"]:
+            shape = shape.cut(bore(p["ear_diameter"], setback + 2 * E, p["boss_x"], -E, z, Y))
+            if p["head_depth"]:
+                shape = shape.cut(bore(p["head_diameter"], p["head_depth"] + E, p["boss_x"], -E, z, Y))
     for z in [h / 2 - p["rail_spacing"] / 2, h / 2 + p["rail_spacing"] / 2]:
         shape = shape.cut(bore(p["rail_diameter"], t + 2 * E, p["rail_x"], -E, z, Y))
     if p["bnc_x"] is not None:
         shape = cut_bnc(shape, p["bnc_x"], -E, h / 2, p["bnc_diameter"], p["bnc_flat"], t + 2 * E)
-    for z in p["channel_z"]:
-        shape = shape.cut(channel(setback, z, p["channel_width"], p["channel_depth"]))
+    if cut_channels:
+        for z in p["channel_z"]:
+            shape = shape.cut(channel(setback, z, p["channel_width"], p["channel_depth"]))
     return shape
 
 
@@ -121,6 +124,22 @@ def rear(p, _):
 BUILD = {"rf_adapter": adapter, "rf_ear": ear, "rf_rear": rear}
 
 
+def build_part(part):
+    flange = part.get("integralEar")
+    p = part["parameters"]
+    if not flange:
+        return BUILD[part["module"]](p, part["taps"]).clean()
+    if part["module"] != "rf_adapter" or p["role"] != 0 or part["taps"]:
+        raise ValueError("An integral ear requires an outer adapter without tap pilots")
+    y, z = flange["adapterOffset"]
+    # Join the stock before cutting the continuous groove so the cutter leaves one surface at the flange.
+    body = adapter(p, None, cut_channels=False, overlap=E).translate(cq.Vector(0,y,z))
+    body = body.fuse(ear(flange["parameters"], None, separate=False, cut_channels=False))
+    for height in p["channel_z"]:
+        body = body.cut(channel(y+p["length"], z+height, p["channel_width"], p["channel_depth"]))
+    return body.clean()
+
+
 def check_solid(solid, bounds, filename):
     if len(solid.Solids()) != 1 or not solid.isValid() or solid.Volume() <= 0:
         raise ValueError(f"{filename}: expected one valid, nonempty solid")
@@ -130,9 +149,14 @@ def check_solid(solid, bounds, filename):
 
 
 def export_parts(data, output):
-    if data.get("schemaVersion") != 1 or data.get("purpose") != "cnc-review" or data.get("units") != "mm":
+    if data.get("schemaVersion") not in (1, 2) or data.get("purpose") != "cnc-review" or data.get("units") != "mm":
         raise ValueError("Expected a RackForge CNC review manifest in millimetres")
     output.mkdir(parents=True, exist_ok=True)
+    expected = {f"{part['id']}.step" for part in data["parts"]}
+    obsolete = sorted(path.name for path in output.iterdir()
+                      if path.suffix.lower() in {".step", ".stp"} and path.name not in expected)
+    if obsolete:
+        raise ValueError(f"Use a fresh STEP output directory. Existing files outside this design: {', '.join(obsolete)}")
     filenames = set()
     with TemporaryDirectory(dir=output) as scratch:
         for part in data["parts"]:
@@ -142,7 +166,7 @@ def export_parts(data, output):
             if filename in filenames:
                 raise ValueError(f"Duplicate component {filename}")
             filenames.add(filename)
-            solid = BUILD[part["module"]](part["parameters"], part["taps"]).clean()
+            solid = build_part(part)
             if part["handedness"] == -1:
                 solid = solid.mirror("YZ")
             check_solid(solid, part["bounds"], filename)
