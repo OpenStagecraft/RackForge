@@ -15,6 +15,10 @@ Open the address Vite prints. Start with dual Shure SLXD4 receivers or load a Sa
 
 The browser depicts planning envelopes. Open the standalone `assembly.scad` for the shaped model and a component SCAD for manufacturing. Render the component with F6 in OpenSCAD, then export STL. For command line workflows, see [DEVELOPMENT.md](DEVELOPMENT.md).
 
+## Publish with GitHub Pages
+
+After the first push, set **Settings → Pages → Build and deployment → Source** to **GitHub Actions**. Then open **Actions → Deploy RackForge to GitHub Pages → Run workflow** and select `main` to publish the first build. Subsequent pushes to `main` build and deploy automatically. The workflow publishes the generated `dist/` folder and reports the site URL in its deployment job.
+
 ## First prototype
 
 - Print the RF-DT1 male and female coupons from [the STL folder](prototypes/stl) or render [their SCAD sources](prototypes/coupons). Start with 0.25, 0.35 and 0.45 mm. Keep each pair marked.
