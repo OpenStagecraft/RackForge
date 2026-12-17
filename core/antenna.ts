@@ -13,6 +13,15 @@ export function nativeAntenna(profile: Profile | null): Location | null {
   return profile?.antennas?.count && (location === 'front' || location === 'rear') ? location : null
 }
 
+export function needsCentreAntennaChannel(p: Project): boolean {
+  return !!p.right && sides.some(side=>{
+    const profile = p[side]
+    const native = nativeAntenna(profile)
+    const target = p.antennaTargets?.[side]
+    return native && target && target !== native && profile?.antennas?.count === 2
+  })
+}
+
 function channelOrder(p: Project, side: ReceiverSide): AdapterId[] {
   if (!p.right) return ['outerLeft','outerRight']
   return side === 'left' ? ['outerLeft','innerLeft'] : ['outerRight','innerRight']
@@ -54,7 +63,7 @@ function withFrontBulkheads(p: Project, required: number, inspect: Inspect): Pro
   return ports>=required ? next : null
 }
 
-export function resolveAntennaRouting(p: Project, inspect: Inspect) {
+export function resolveAntennaRouting(p: Project, inspect: Inspect, requiredCentre: number) {
   let project = p
   const routes: AntennaRoute[] = []
   const issues: Issue[] = []
@@ -70,20 +79,23 @@ export function resolveAntennaRouting(p: Project, inspect: Inspect) {
       continue
     }
     const order = channelOrder(project,side)
-    const available = (candidate: Project) => order.reduce((sum,id)=>sum + adapterFeatures(candidate,id).channels.length,0)
-    let candidate = project
-    while (available(candidate) < count) {
-      const preferred = [...order].sort((a,b)=>adapterFeatures(candidate,a).channels.length-adapterFeatures(candidate,b).channels.length)
-      let next: Project | null = null
-      for (const id of preferred) {
-        next = addChannel(candidate,id,inspect)
-        if (next) break
+    let candidate: Project | null = project
+    let missing: AdapterId | null = null
+    for (const id of order.slice(0,count)) {
+      if (adapterFeatures(candidate,id).channels.length) continue
+      candidate = addChannel(candidate,id,inspect)
+      if (!candidate) {
+        missing = id
+        break
       }
-      if (!next) break
-      candidate = next
     }
-    if (available(candidate) < count) {
-      issues.push({severity:'error',code:'antenna-route',message:`${profile.model}: the selected geometry has no clear path for ${count} coax cables. Adjust the adapter or mounting pattern, or select the native antenna location.`})
+    if (!candidate) {
+      const inside = missing?.startsWith('inner')
+      const centreNote = inside && requiredCentre > project.centreWidth
+        ? ` The centre needs at least ${requiredCentre} mm for this channel away from the dovetail. Increase the usable rack width or use a separate cable route.`
+        : ' Check mounting holes, wall thickness and channel clearance.'
+      issues.push({severity:'error',code:'antenna-route',
+        message:`${profile.model} (${side} receiver) needs a channel on the ${inside ? 'centre' : 'outer'} adapter.${centreNote}`})
       continue
     }
     project = candidate

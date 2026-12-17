@@ -110,16 +110,17 @@
     "panelHeight": 43.66,
     "railHoleSpacing": 31.75,
     "railHoleDiameter": 7.2,
-    "panelWidth": 482.6,
-    "railSpacing": 465.1,
-    "usableWidth": 449,
-    "depth": null,
+    "panelWidth": 500,
+    "railSpacing": 482,
+    "usableWidth": 470,
+    "depth": 350,
     "installX": 1,
-    "installZ": 0.2
+    "installZ": 0.2,
+    "purpose": "bench"
   },
   "leftOuter": 5,
   "rightOuter": 5,
-  "centreWidth": 8,
+  "centreWidth": 8.8,
   "tolerance": 0.3,
   "leftEar": {
     "kind": "printed",

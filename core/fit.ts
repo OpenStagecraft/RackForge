@@ -1,4 +1,4 @@
-import { earWall, joint, minimumAdapterWidths, plan } from './geometry.ts'
+import { antennaCentreWidth, earWall, joint, minimumAdapterWidths, plan } from './geometry.ts'
 import { adapterIds, adapterMount } from './model.ts'
 import type { Profile, Project } from './model.ts'
 
@@ -36,7 +36,12 @@ export function fitReceiverGeometry(p: Project): Project {
   const minimum = minimumAdapterWidths({...p,adapterHeight})
   const leftMin = roundUp(minimum.left,0.01)
   const rightMin = roundUp(minimum.right,0.01)
-  const centreMin = roundUp(minimum.centre,0.01)
+  const deviceWidth = p.left.chassis.width + (p.right?.chassis.width ?? 0)
+  const rackBudget = Math.min(p.rack.usableWidth - p.rack.installX,
+    p.rack.railSpacing - p.rack.railHoleDiameter - 2 * Math.max(earWall(p,'left'),earWall(p,'right')))
+  const centreForRF = Math.max(minimum.centre,antennaCentreWidth(p))
+  const centreMin = roundUp(rackBudget-deviceWidth >= leftMin+rightMin+centreForRF-1e-9
+    ? centreForRF : minimum.centre,0.01)
   const current: Project = {
     ...p,
     adapterHeight,
@@ -49,9 +54,6 @@ export function fitReceiverGeometry(p: Project): Project {
   const baseline = new Set(issues.filter(issue => !widthCodes.has(issue.code)).map(issue => issue.code + issue.message))
   if (!issues.some(issue => widthCodes.has(issue.code))) return current
 
-  const deviceWidth = p.left.chassis.width + (p.right?.chassis.width ?? 0)
-  const rackBudget = Math.min(p.rack.usableWidth - p.rack.installX,
-    p.rack.railSpacing - p.rack.railHoleDiameter - 2 * Math.max(earWall(p,'left'),earWall(p,'right')))
   // Try the existing offset first. Bring it toward the rack centre only if necessary.
   for (const offsetX of new Set([p.offsetX,0])) {
     const slack = rackBudget - 2 * Math.abs(offsetX) - deviceWidth
@@ -85,7 +87,8 @@ export function benchFit(p: Project): Project {
 }
 
 export function suggestBenchFit(p: Project): Project | null {
-  if (p.rack.purpose === 'bench' || !errors(p).some(issue => widthCodes.has(issue.code))) return null
-  const candidate = benchFit(p)
+  if (p.rack.purpose === 'bench' || !errors(p).some(issue => widthCodes.has(issue.code) ||
+      (issue.code==='antenna-route' && antennaCentreWidth(p)>p.centreWidth))) return null
+  const candidate = fitReceiverGeometry(benchFit(p))
   return errors(candidate).length === 0 ? candidate : null
 }

@@ -151,14 +151,15 @@ function App() {
         value={p.antennaTargets?.[side] ?? nativeAntenna(current) ?? 'unknown'}
         options={[...(nativeAntenna(current) ? [] : [['unknown','Unknown'] as [string,string]]),
           ['front','Front'],['rear','Rear']]}
-        onChange={v=>editable(draft=>{
-          const antennaTargets = {...draft.antennaTargets}
-          if (v==='unknown' || v===nativeAntenna(draft[side])) delete antennaTargets[side]
+        onChange={v=>setProject(old=>{
+          const antennaTargets = {...old.antennaTargets}
+          if (v==='unknown' || v===nativeAntenna(old[side])) delete antennaTargets[side]
           else antennaTargets[side] = v as 'front'|'rear'
-          draft.antennaTargets = antennaTargets
+          const next = {...old,antennaTargets}
+          return autoFit ? fitReceiverGeometry(next) : next
         })}/>}
       {layout.antennaRoutes?.filter(route=>route.side===side).map(route=><p key={route.side} className="micro">
-        {route.channels} coax channels assigned for relocation.
+        {route.channels === 2 ? 'One coax channel on each side.' : 'One coax channel assigned for relocation.'}
         {route.externalPanel ? ` Use a separate ${route.target} bulkhead panel.` : ` Uses the generated ${route.target} bulkhead openings.`}
       </p>)}
       <Settings title="Dimensions and profile JSON">
@@ -353,7 +354,7 @@ function App() {
             <div><dt>Left / right side clearance</dt><dd>{mm(layout.leftClear)} / {mm(layout.rightClear)}</dd></div>
           </dl>
           {benchSuggestion && !problem && <div className="issue warning">
-            <p>The selected pair needs more room with the current hardware. The bench layout uses a {mm(benchSuggestion.rack.panelWidth)} front panel and {mm(benchSuggestion.rack.usableWidth)} usable width.</p>
+            <p>This configuration needs more room for the selected brackets and routing. The bench layout uses a {mm(benchSuggestion.rack.panelWidth)} front panel and {mm(benchSuggestion.rack.usableWidth)} usable width.</p>
             <button type="button" onClick={()=>{
               setProject(benchSuggestion)
               setPreset('custom')

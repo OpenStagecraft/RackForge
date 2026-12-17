@@ -1,6 +1,6 @@
 import { adapterFeatures, adapterIds, INTERFACE } from './model.ts'
 import type { AdapterId, Ear, Hole, Profile, Project, Vec } from './model.ts'
-import { resolveAntennaRouting } from './antenna.ts'
+import { needsCentreAntennaChannel, resolveAntennaRouting } from './antenna.ts'
 import type { AntennaRoute } from './antenna.ts'
 
 export const joint = {
@@ -66,9 +66,15 @@ export function minimumAdapterWidths(p: Project) {
   }
 }
 
+export function antennaCentreWidth(p: Project): number {
+  if (!needsCentreAntennaChannel(p)) return 0
+  // A channel fully outside the dovetail still needs its depth plus back wall on both halves.
+  return Number((Math.ceil((2 * (p.channel.depth + designWall(p)) + p.tolerance - 1e-9)*100)/100).toFixed(2))
+}
+
 export function plan(p: Project): Layout {
   if (!p.antennaTargets?.left && !p.antennaTargets?.right) return planGeometry(p)
-  const routing = resolveAntennaRouting(p,planGeometry)
+  const routing = resolveAntennaRouting(p,planGeometry,antennaCentreWidth(p))
   const layout = planGeometry(routing.project)
   const canExport = layout.canExport && !routing.issues.some(issue=>issue.severity==='error' ||
     (issue.severity==='unverified' && !p.experimental))

@@ -30,6 +30,6 @@ await save('prototypes/coupons',coupons(library))
 await save('examples/cnc-presets',Object.fromEntries(presets.map(item=>
   [item.id+'.json',JSON.stringify(createPreset(item.id),null,2)+'\n'])))
 await save('examples/cnc-routing',{
-  'samson-rear.json': JSON.stringify({...createPreset('samson-cnc'),antennaTargets:{left:'rear',right:'rear'}},null,2)+'\n',
+  'samson-rear.json': JSON.stringify(fitReceiverGeometry(benchFit({...createPreset('samson-cnc'),antennaTargets:{left:'rear',right:'rear'}})),null,2)+'\n',
   'shure-front.json': JSON.stringify({...createPreset('single'),antennaTargets:{left:'front'}},null,2)+'\n',
 })

@@ -3,7 +3,7 @@ import test from 'node:test'
 import { createPreset, presets } from '../core/presets.ts'
 import { nativeAntenna } from '../core/antenna.ts'
 import { cncReviewFiles } from '../core/cnc.ts'
-import { fitReceiverGeometry } from '../core/fit.ts'
+import { fitReceiverGeometry, suggestBenchFit } from '../core/fit.ts'
 import { plan } from '../core/geometry.ts'
 import { readProject } from '../core/io.ts'
 import { library } from './fixture.mjs'
@@ -41,18 +41,27 @@ test('native antenna defaults add no holes or channels', () => {
   assert.ok(layout.parts.every(part=>part.kind!=='rf'))
 })
 
-test('two UR7 relocations preserve the 448 mm width and route four cables through the outer brackets', () => {
-  const p = withTargets('samson-cnc','rear','rear')
-  const saved = readProject(JSON.stringify(p))
-  const layout = plan(saved)
+test('dual UR7 uses one route per side and refuses to crowd both into an outer bracket', () => {
+  const p = readProject(JSON.stringify(withTargets('samson-cnc','rear','rear')))
+  const blocked = plan(p)
+  assert.equal(blocked.occupied,448)
+  assert.equal(blocked.canExport,false)
+  assert.equal(blocked.issues.filter(i=>i.code==='antenna-route' && i.message.includes('8.8 mm')).length,2)
+  assert.ok(blocked.parts.every(part=>part.kind!=='rf'))
+  const bench = suggestBenchFit(p)
+  assert.ok(bench)
+  assert.equal(bench.centreWidth,8.8)
+  assert.equal(bench.rack.purpose,'bench')
+  const layout = plan(bench)
   assert.ok(layout.canExport)
-  assert.equal(layout.occupied,448)
   assert.equal(projected(layout,'rear-bnc-').length,4)
-  assert.equal(projected(layout,'outerLeft-cable-').length,2)
-  assert.equal(projected(layout,'outerRight-cable-').length,2)
-  assert.ok(layout.parts.every(part=>!part.id.startsWith('inner') || part.kind!=='rf'))
-  assert.equal(manifest(saved).parts.find(part=>part.id==='rear-bracket').parameters.port_x.length,4)
-  assert.equal(manifest(saved).parts.find(part=>part.id==='outerLeft').parameters.channel_z.length,2)
+  for (const id of ['outerLeft','innerLeft','innerRight','outerRight']) {
+    assert.equal(projected(layout,id+'-cable-').length,1)
+    assert.equal(manifest(bench).parts.find(part=>part.id===id).parameters.channel_z.length,1)
+  }
+  const measuredRack = fitReceiverGeometry({...p,rack:{...p.rack,usableWidth:449.8}})
+  assert.equal(measuredRack.centreWidth,8.8)
+  assert.ok(plan(measuredRack).canExport)
 })
 
 test('front relocation puts BNC openings only where the rack flanges have room', () => {
