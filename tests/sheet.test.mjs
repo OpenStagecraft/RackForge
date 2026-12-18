@@ -47,14 +47,28 @@ test('formed ear exports share rack slots and chassis clearance holes, with cut-
   assert.ok(plan(p).issues.some(issue=>issue.code==='sheet-hole-edge'))
 })
 
-test('sheet single-receiver projects use a flat right blanking panel', () => {
-  const p = createPreset('single')
+test('the sheet blanking panel mounts to the right face of a single receiver', () => {
+  const p = {...fixture(),right:null,fabrication:'sheet'}
   const layout = plan(p)
-  assert.equal(layout.occupied,200.5)
-  const blank = layout.parts.find(part=>part.id==='blanking-panel')
-  assert.equal(partParameters(blank).thickness,1.5)
-  assert.equal(partParameters(blank).setback,1.5)
+  const rightPanel = layout.parts.find(part=>part.id==='blanking-panel')
+  const receiver = layout.parts.find(part=>part.id==='receiver-left')
+  assert.equal(layout.occupied,204)
   assert.equal(layout.canExport,true)
+  assert.equal(rightPanel.module,'rf_sheet_ear')
+  assert.equal(rightPanel.origin[0],receiver.origin[0]+receiver.size[0])
+  assert.equal(rightPanel.sign,1)
+  const parameters = partParameters(rightPanel)
+  assert.equal(parameters.thickness,1.5)
+  assert.ok(parameters.leg_depth>p.frontSetback)
+  assert.deepEqual(parameters.side_holes,[[126,11.1,3.4],[136,27.1,3.4]])
+  const files = cncReviewFiles(p,library,'','')
+  const panel = JSON.parse(files['cnc-manifest.json']).parts.find(part=>part.id==='blanking-panel')
+  assert.equal(panel.module,'rf_sheet_ear')
+  assert.deepEqual(panel.parameters.side_holes,parameters.side_holes)
+
+  const custom = plan(createPreset('custom'))
+  assert.equal(custom.parts.find(part=>part.id==='blanking-panel').module,'rf_sheet_ear')
+  assert.ok(custom.issues.some(issue=>issue.code==='sheet-drill' && issue.message.includes('Right blanking panel')))
 })
 
 test('new projects and all built-in presets default to sheet metal', () => {

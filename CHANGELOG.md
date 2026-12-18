@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Add a chassis mounting leg to the right sheet metal blanking panel for single-receiver layouts.
+
 ## 0.2.0 (2026-12-17)
 
 ### Manufacturing and fit

@@ -60,7 +60,7 @@ export function outerWidths(p: Project): [number,number] {
   if (p.fabrication !== 'sheet') return [p.leftOuter,p.rightOuter]
   const sheet = sheetEar(p)
   const width = sheet.thickness+sheet.screwProjection
-  return [width,p.right ? width : 0]
+  return [width,width]
 }
 export type Project = {
   schemaVersion: 1

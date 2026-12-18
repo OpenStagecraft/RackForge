@@ -213,14 +213,17 @@ try {
     }
   }`)
   const sheet = {...fixture(),fabrication:'sheet'}
-  const sheetFiles = projectFiles(sheet,library)
-  for (const ear of plan(sheet).parts.filter(part=>part.module==='rf_sheet_ear')) {
-    render(ear.id+'.scad',sheetFiles[ear.id+'.scad'],ear.size,'sheet-')
-    const {thickness,side_holes} = partParameters(ear)
-    for (const [y,z,d] of side_holes) expectEmpty('through chassis hole in '+ear.id,`intersection() {
-      ${call(ear)}
-      rf_x_bore(-0.1,${y},${z},${d-0.1},${thickness+0.2});
-    }`)
+  for (const project of [sheet,{...sheet,right:null}]) {
+    const sheetFiles = projectFiles(project,library)
+    const ears = plan(project).parts.filter(part=>project.right ? part.module==='rf_sheet_ear' : part.id==='blanking-panel')
+    for (const ear of ears) {
+      render(ear.id+'.scad',sheetFiles[ear.id+'.scad'],ear.size,'sheet-')
+      const {thickness,side_holes} = partParameters(ear)
+      for (const [y,z,d] of side_holes) expectEmpty('through chassis hole in '+ear.id,`intersection() {
+        ${call(ear)}
+        rf_x_bore(-0.1,${y},${z},${d-0.1},${thickness+0.2});
+      }`)
+    }
   }
   const ur7 = profile('samson-ur7')
   const bench = defaultProject(ur7,ur7)

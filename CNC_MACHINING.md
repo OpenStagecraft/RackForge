@@ -43,7 +43,7 @@ Both services accept STEP and a companion technical drawing. Upload individual p
 
 ## Sheet metal ears
 
-Choose **Sheet metal outer ears** and set the gauge thickness, inside bend radius and maximum side screw projection in **Connector and rack ears**. Each ear uses one 90° bend between its rack flange and chassis leg. A right-side blanking panel is flat. The planner checks rack clearance, horizontal slots, side hole placement, and recorded chassis keepouts. The 9.5 mm flange floor is an initial screening value. Check the shop's actual minimum flange and hole-to-bend distance for the selected stock and tooling.
+Choose **Sheet metal outer ears** and set the gauge thickness, inside bend radius and maximum side screw projection in **Connector and rack ears**. Each ear uses one 90° bend between its rack flange and chassis leg. For a single receiver, the right blanking panel also has a bent leg that mounts to the receiver’s right side. The planner checks rack clearance, horizontal slots, side hole placement, and recorded chassis keepouts. The 9.5 mm flange floor is an initial screening value. Check the shop's actual minimum flange and hole-to-bend distance for the selected stock and tooling.
 
 Download the sheet metal review package and use the included STEP exporter. Each formed ear exports as one solid, alongside separate machining solids for the existing centre joint. Ask the sheet-metal shop to develop the flat pattern with its bend allowance. [Ready Set Cut bending guidelines](https://www.readysetcut.ca/bending-guidelines-3/) · [SendCutSend bending specifications](https://sendcutsend.com/materials/processing-min-max/)
 

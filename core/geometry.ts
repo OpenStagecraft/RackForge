@@ -391,10 +391,8 @@ function planGeometry(p: Project): Layout {
   adapterIds.forEach(adapter)
 
   function ear(options: Ear, index: 0 | 1, x: number, adapterW: number, sign: 1 | -1) {
-    const folded = sheet && (!index || right) ? sheet : null
-    const blankSheet = !!sheet && !folded
     const thickness = sheet?.thickness ?? options.thickness
-    const bend = folded ? folded.thickness+folded.radius : 0
+    const bend = sheet ? thickness+sheet.radius : 0
     const integral = !!sheet || integralEar(p,index ? 'right' : 'left')
     const wall = earWall(p,index ? 'right' : 'left')
     const name = index ? right ? 'Right rack ear' : 'Right blanking panel' : 'Left rack ear'
@@ -449,9 +447,9 @@ function planGeometry(p: Project): Layout {
         {axis:'y',direction:1,diameter:screwSizes[hw.thread].diameter,length:Math.max(0.1,earLength-(seat.angle ? seat.depth : 0)),
           head:hw.headDiameter,headHeight,tapered:!!seat.angle},id)
     }
-    if (folded) {
+    if (sheet) {
       const adapter = index ? 'outerRight' : 'outerLeft'
-      const {device,holes,options:mounting,face} = adapterFeatures(p,adapter)
+      const {device,holes,options:mounting,face,owner} = adapterFeatures(p,adapter)
       if (!device) return
       const depth = device.chassis.depth
       const leg = y0 + (holes.length ? Math.min(depth,Math.max(35,...holes.map(hole=>hole.u+hole.diameter/2+wall+4))) : depth)
@@ -463,7 +461,7 @@ function planGeometry(p: Project): Layout {
         if (mounting.mode==='blank') uncertain('sheet-drill',`${name}: blank side leg. Measure the existing chassis holes before drilling or ordering.`)
         else error('sheet-holes',`${name}: provide a side mounting pattern or choose a drillable blank.`)
       }
-      if (holes.length) uncertain('sheet-screw',`${name}: check screw insertion and actual head projection against the configured ${folded.screwProjection} mm allowance. Side holes are straight clearance holes.`)
+      if (holes.length) uncertain('sheet-screw',`${name}: check screw insertion and actual head projection against the configured ${sheet.screwProjection} mm allowance. Side holes are straight clearance holes.`)
       for (const [i,[y,z,d]] of sideHoles.entries()) {
         const r = d/2+wall
         if (y-r < Math.max(bend,y0) || y+r > leg || z-r < z0 || z+r > Math.min(rack.panelHeight,z0+device.chassis.height)) {
@@ -474,31 +472,31 @@ function planGeometry(p: Project): Layout {
         }
       }
       for (const [i,hole] of holes.entries()) {
-        if (!hole.thread || !folded.screwProjection) continue
+        if (!hole.thread || !sheet.screwProjection) continue
         const metric = /^M([0-9]+(?:\.[0-9]+)?)/i.exec(hole.thread)
         const diameter = Math.min(metric ? Number(metric[1]) : hole.diameter,hole.diameter)
         screw(`${id}-device-screw-${i+1}`,`${name} chassis screw reference`,
           [x+sign*thickness,y0+hole.u,z0+hole.z],
           {axis:'x',direction:sign===1 ? -1 : 1,diameter,length:thickness+Math.min(hole.maxInsertion ?? 3,3),
-            head:hole.head?.diameter ?? diameter*1.75,headHeight:folded.screwProjection},id)
+            head:hole.head?.diameter ?? diameter*1.75,headHeight:sheet.screwProjection},id)
       }
       for (const zone of [...device.vents ?? [],...device.connectors ?? []].filter(zone=>zone.face===face)) {
         if (zone.u<leg-y0 && zone.z<rack.panelHeight-z0) error('sheet-keepout',`${name}: side leg covers a measured vent or connector.`)
       }
-      const fascia = fuselages.find(part=>part.id===(index ? 'receiver-right-fascia' : 'receiver-left-fascia'))
+      const fascia = fuselages.find(part=>part.id===`receiver-${owner}-fascia`)
       if (fascia && overlaps(Math.min(x,x+sign*thickness),thickness,fascia.origin[0],fascia.size[0]) &&
           overlaps(bend,leg-bend,fascia.origin[1],fascia.size[1])) error('sheet-fascia',`${name}: side leg intersects the front panel overhang.`)
       parts.push({id,name:'Sheet metal '+name.toLowerCase(),faceHoles,kind:'metal',module:'rf_sheet_ear',
-        args:[width,rack.panelHeight,thickness,folded.radius,leg,railX,rack.railHoleSpacing,rack.railHoleDiameter,
+        args:[width,rack.panelHeight,thickness,sheet.radius,leg,railX,rack.railHoleSpacing,rack.railHoleDiameter,
           slotTravel,options.frontBnc ? bncX : null,bnc.diameter,flat,sideHoles],
         origin:[x,0,0],size:[width,leg,rack.panelHeight],sign,export:true})
       return
     }
-    parts.push({id, name, faceHoles, kind: !sheet && options.kind === 'printed' ? 'printed' : 'metal',
-      module: 'rf_ear', args: [width,rack.panelHeight,thickness,blankSheet ? thickness : y0,adapterW,bossX,integral ? [] : earBoltZ,hw.clearance,hw.headDiameter,integral ? 0 : seat.depth,
+    parts.push({id, name, faceHoles, kind: options.kind === 'printed' ? 'printed' : 'metal',
+      module: 'rf_ear', args: [width,rack.panelHeight,thickness,y0,adapterW,bossX,integral ? [] : earBoltZ,hw.clearance,hw.headDiameter,integral ? 0 : seat.depth,
         railX,rack.railHoleSpacing,rack.railHoleDiameter, options.frontBnc ? bncX : null,bnc.diameter,flat,
         outerChannels[index].map(z => z + z0),channel.width,channel.depth,slotTravel,integral ? 0 : seat.angle],
-      origin: [x,0,0], size: [width,blankSheet ? thickness : y0,rack.panelHeight], sign, export: blankSheet || options.kind === 'printed'})
+      origin: [x,0,0], size: [width,y0,rack.panelHeight], sign, export: options.kind === 'printed'})
   }
   ear(p.leftEar, 0, x1, leftOuter, -1)
   ear(p.rightEar, 1, x4, rightOuter, 1)
