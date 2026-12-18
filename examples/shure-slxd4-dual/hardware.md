@@ -16,7 +16,7 @@ Attach each adapter independently using existing receiver holes. Recess centre s
 Slide the assembled receivers together from the front of the female track. Install both rear through bolts.
 Slide the assembly into the rack with rear support in place. Reverse these steps for service.
 
-Use plastic parts to check fit with independent rack support. Review the CNC version and validate the final assembly before relying on it to support equipment.
+**All-plastic builds require separate support.** Use a rack shelf or other independent support that carries the receivers’ full weight. Printed adapters can bend, creep or break under load. Validate the final assembly before putting it into service.
 
 - **unverified**: SLXD4: Supplied preliminary envelope. Confirm the dimensional convention against the receiver variant.
 - **unverified**: SLXD4: measure front panel overhang and offset.

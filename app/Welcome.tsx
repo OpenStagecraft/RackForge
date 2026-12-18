@@ -20,7 +20,8 @@ export function Welcome() {
         <h2 id={label} ref={title} tabIndex={-1}>Welcome to RackForge</h2>
         <p>Design modular rack mounts for wireless receivers. Preview the assembly, print parts to check fit, or export files for sheet metal and CNC review.</p>
 
-        <p className="welcome-note"><strong>Prototype.</strong> Fit and export results can be wrong. Many profiles lack verified dimensions or mounting holes. Measure your rack, chassis and screws before making parts. Support the receivers during fit tests and verify the assembly before use.</p>
+        <p className="welcome-note"><strong>Prototype.</strong> Fit and export results can be wrong. Many profiles lack verified dimensions or mounting holes. Measure your rack, chassis and screws before making parts.</p>
+        <p><strong>All-plastic builds require separate support.</strong> Use a rack shelf or other independent support that carries the receivers’ full weight. Printed adapters can bend, creep or break under load.</p>
 
         <h3>Get started</h3>
         <ol>

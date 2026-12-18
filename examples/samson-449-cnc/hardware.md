@@ -15,7 +15,7 @@ Attach each adapter independently using existing receiver holes. Recess centre s
 Slide the assembled receivers together from the front of the female track. Install both rear through bolts.
 Slide the assembly into the rack with rear support in place. Reverse these steps for service.
 
-Use plastic parts to check fit with independent rack support. Review the CNC version and validate the final assembly before relying on it to support equipment.
+**All-plastic builds require separate support.** Use a rack shelf or other independent support that carries the receivers’ full weight. Printed adapters can bend, creep or break under load. Validate the final assembly before putting it into service.
 
 - **warning**: CNC review dimensions are for geometric fit. Verify measured mounting points and have the shop review the flange and dovetail before ordering.
 - **unverified**: Synth 7 UR7 is listed at 45 mm. Measure the actual installed height against the 44.45 mm envelope.

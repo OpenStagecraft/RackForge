@@ -446,7 +446,7 @@ function App() {
         </section>
         <section className="card exports">
           <h2>Plastic fit proof</h2>
-          <p className="micro">Check dimensions, screw access and assembly with the equipment independently supported.</p>
+          <p className="issue warning"><strong>All-plastic builds require separate support.</strong> Use a rack shelf or other independent support that carries the receivers’ full weight. Printed adapters can bend, creep or break under load.</p>
           <div className="export-actions">
             <button type="button" disabled={!configured} onClick={()=>action(()=>download('rackforge-fit-proof.zip',makeZip(projectFiles(p,library)),'application/zip'))}>Download fit proof package</button>
             <button type="button" onClick={()=>download('project.json',json(p),'application/json')}>Save project JSON</button>
@@ -461,7 +461,7 @@ function App() {
             <button type="button" onClick={()=>download('rackforge-coupons.zip',makeZip(couponFiles),'application/zip')}>All coupons</button>
           </div>
           <details><summary>Hardware and assembly notes</summary><pre>{hardwareList(p,layout)}</pre></details>
-          <p className="micro">Open a component SCAD in OpenSCAD, render it, then export STL. Use a rack shelf for receiver support during fit checks.</p>
+          <p className="micro">Open a component SCAD in OpenSCAD, render it, then export STL.</p>
           {notice && <p role="status" className="issue">{notice}</p>}
         </section>
         <section className="card exports">
