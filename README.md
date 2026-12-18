@@ -31,7 +31,7 @@ Use **Bill of materials** to review quantities or download the live CSV. The fit
 
 ## Publish with GitHub Pages
 
-After the first push, set **Settings → Pages → Build and deployment → Source** to **GitHub Actions**. Then open **Actions → Deploy RackForge to GitHub Pages → Run workflow** and select `main` to publish the first build. Subsequent pushes to `main` build and deploy automatically. The workflow publishes the generated `dist/` folder and reports the site URL in its deployment job.
+In **Settings → Pages → Build and deployment → Source**, choose **GitHub Actions**. The `github-pages` environment must allow version tags matching `v*`. Publish a GitHub release for a version tag such as `v0.2.2` to deploy that tagged commit. The workflow publishes the generated `dist/` folder and reports the site URL in its deployment job. Pushes and pull requests continue to run verification.
 
 See the [CNC preset fit review](docs/CNC_PRESET_REVIEW.md) for preset clearances, antenna routing and the checks that still need hardware measurements. The [rear BNC mounting guide](docs/REAR_BNC_MOUNT.md) covers connector selection and the removable plate.
 
