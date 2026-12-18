@@ -1,4 +1,4 @@
-// RackForge 0.2.0 • Removable rear BNC mounting plate
+// RackForge 0.2.1 • Removable rear BNC mounting plate
 // Mating interface: RF-DT1 • units: mm
 // Plastic fit proof. Keep equipment independently supported during fit checks.
 // Left: synthetic-197-42-152 revision 1 | right: synthetic-204-43-169 revision 1

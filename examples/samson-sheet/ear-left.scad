@@ -1,4 +1,4 @@
-// RackForge 0.2.0 • Sheet metal left rack ear
+// RackForge 0.2.1 • Sheet metal left rack ear
 // Mating interface: RF-DT1 • units: mm
 // Plastic fit proof. Keep equipment independently supported during fit checks.
 // Left: samson-ur7 revision 1 | right: samson-ur7 revision 1

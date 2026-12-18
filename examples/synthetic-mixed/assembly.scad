@@ -1,4 +1,4 @@
-// RackForge 0.2.0 • assembly visualization
+// RackForge 0.2.1 • assembly visualization
 // Mating interface: RF-DT1 • units: mm
 // Plastic fit proof. Keep equipment independently supported during fit checks.
 // Left: synthetic-197-42-152 revision 1 | right: synthetic-204-43-169 revision 1

@@ -1,10 +1,9 @@
 # Changelog
 
-## Unreleased
+## 0.2.1 (2026-12-17)
 
-- Show BNC cutouts by default in the assembly preview. Installed bulkheads can be shown separately, and rotation now reaches the rear face.
-
-- Add a chassis mounting leg to the right sheet metal blanking panel for single-receiver layouts.
+- The right sheet metal blanking panel now includes a bent leg that mounts to the receiver in single-receiver layouts. The preview, OpenSCAD and STEP exports all include the leg.
+- The assembly preview shows BNC cutouts by default. Turn on **Show BNC connectors** to see the installed bulkheads. The rotation control now reaches the rear panel.
 
 ## 0.2.0 (2026-12-17)
 
