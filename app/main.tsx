@@ -12,6 +12,7 @@ import { nativeAntenna } from '../core/antenna.ts'
 import { createPreset, presetProfiles, presets } from '../core/presets.ts'
 import { fitReceiverGeometry, selectReceiver, suggestBenchFit } from '../core/fit.ts'
 import { coupons, hardwareList, makeZip, projectFiles, proofComponents } from '../core/export.ts'
+import { billOfMaterials, bomCsv } from '../core/bom.ts'
 import { cncReviewFiles } from '../core/cnc.ts'
 import library from '../cad/rackforge.scad?raw'
 import cncStepScript from '../cad/cnc-step.py?raw'
@@ -91,6 +92,7 @@ function App() {
   const benchSuggestion = useMemo(()=>suggestBenchFit(p),[p])
   const problem = useMemo(()=>projectProblem(p),[p])
   const layout = useMemo(()=>plan(p),[p])
+  const bom = useMemo(()=>billOfMaterials(p,layout),[p,layout])
   const couponFiles = useMemo(()=>coupons(library),[])
   const editable = (fn: (draft: Project) => void) => setProject(old=>{
     const draft=structuredClone(old)
@@ -150,7 +152,7 @@ function App() {
       setNotice(`Loaded ${file.name}.`)
     } catch (e) { setNotice(e instanceof Error ? e.message : String(e)) }
   }
-  const partNames = ['assembly.scad','hardware.md','dimensions.md',...proofComponents(p,layout).map(item=>item.id+'.scad')]
+  const partNames = ['assembly.scad','hardware.md','dimensions.md','bom.csv',...proofComponents(p,layout).map(item=>item.id+'.scad')]
   const selectedPart = partNames.includes(part) ? part : 'assembly.scad'
   function receiver(side: 'left'|'right') {
     const current = p[side]
@@ -443,6 +445,24 @@ function App() {
           {problem && <p role="alert" className="issue error">{problem}</p>}
           <ul className="issues">{[...layout.issues].sort((a,b)=>['error','warning','unverified'].indexOf(a.severity)-['error','warning','unverified'].indexOf(b.severity))
             .map((issue,i)=><li className={'issue '+issue.severity} key={i}><strong>{issue.severity}</strong> {issue.message}</li>)}</ul>
+        </section>
+        <section className="card">
+          <div className="section-title">
+            <h2>Bill of materials</h2>
+            <button type="button" disabled={!!problem} onClick={()=>download('bom.csv',bomCsv(bom),'text/csv;charset=utf-8')}>Download BOM CSV</button>
+          </div>
+          {!configured && <p className="issue warning">Planning list. Resolve fit checks before ordering.</p>}
+          <details className="settings">
+            <summary>View parts and fasteners</summary>
+            <div className="bom-table">
+              <table>
+                <thead><tr><th scope="col">Item</th><th scope="col">Qty</th><th scope="col">Specification</th><th scope="col">Notes</th></tr></thead>
+                <tbody>{bom.map(({item,quantity,specification,notes},i)=><tr key={i}>
+                  <th scope="row">{item}</th><td>{quantity ?? 'Verify'}</td><td>{specification}</td><td>{notes}</td>
+                </tr>)}</tbody>
+              </table>
+            </div>
+          </details>
         </section>
         <section className="card exports">
           <h2>Plastic fit proof</h2>

@@ -27,6 +27,8 @@ In **Rack envelope → Rack size**, choose 19-inch (the default), 10-inch compac
 
 The browser depicts planning envelopes. Open the standalone `assembly.scad` for the shaped model and a component SCAD for manufacturing. Render the component with F6 in OpenSCAD, then export STL. For command line workflows, see [DEVELOPMENT.md](DEVELOPMENT.md).
 
+Use **Bill of materials** to review quantities or download the live CSV. The fit-proof and metal review ZIPs also include `bom.csv`. Formed sheet parts show a flat-blank estimate for quoting. The fabricator confirms the alloy, gauge and developed flat size. Chassis and rack screws still require hardware measurements when their thread or length is unknown.
+
 ## Publish with GitHub Pages
 
 After the first push, set **Settings → Pages → Build and deployment → Source** to **GitHub Actions**. Then open **Actions → Deploy RackForge to GitHub Pages → Run workflow** and select `main` to publish the first build. Subsequent pushes to `main` build and deploy automatically. The workflow publishes the generated `dist/` folder and reports the site URL in its deployment job.

@@ -1,3 +1,4 @@
+import { billOfMaterials, bomCsv } from './bom.ts'
 import { assemblySource, dimensionSheet, hardwareList, partParameters } from './export.ts'
 import { cncIntegralEar, plan } from './geometry.ts'
 import { projectProblem } from './io.ts'
@@ -80,6 +81,7 @@ export function cncReviewFiles(p: Project, library: string, stepScript: string, 
     'cnc-manifest.json':JSON.stringify({schemaVersion:2,generator:GENERATOR,interfaceVersion:p.interfaceVersion,
       purpose:'cnc-review',units:'mm',parts},null,2)+'\n',
     'project.json':JSON.stringify(p,null,2)+'\n',
+    'bom.csv':bomCsv(billOfMaterials(p,layout,{parts,tappedEars:parts.filter(part=>part.taps).length})),
     'hardware.md':hardwareList(p,layout),
     'dimensions.md':dimensionSheet(p,layout).replace('# Assembly dimensions','# Plastic fit proof dimensions'),
     'assembly-reference.scad':assemblySource(p,layout,library),

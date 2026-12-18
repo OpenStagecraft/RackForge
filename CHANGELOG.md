@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- Add a live bill of materials and CSV export with sheet stock estimates, hardware counts and fastener measurements to verify.
+
 ## 0.2.1 (2026-12-17)
 
 - The right sheet metal blanking panel now includes a bent leg that mounts to the receiver in single-receiver layouts. The preview, OpenSCAD and STEP exports all include the leg.

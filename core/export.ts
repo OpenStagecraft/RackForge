@@ -1,3 +1,4 @@
+import { billOfMaterials, bomCsv } from './bom.ts'
 import { strToU8, zipSync } from 'fflate'
 import { designWall, integralEar, joint, plan, rackSlotTravel } from './geometry.ts'
 import type { FastenerFit, Layout, Part, Value } from './geometry.ts'
@@ -180,6 +181,7 @@ export function projectFiles(p: Project, library: string): Record<string,string>
   return {
     'project.json': JSON.stringify(p,null,2) + '\n',
     'assembly.scad': assemblySource(p,layout,library),
+    'bom.csv':bomCsv(billOfMaterials(p,layout)),
     'hardware.md': hardwareList(p,layout),
     'dimensions.md': dimensionSheet(p,layout),
     ...parts,
