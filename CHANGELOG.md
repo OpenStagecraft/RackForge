@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add 82° and 90° chassis screw countersinks to the CAD exports and list the matching flat-head hardware in the BOM.
+
 - Add a live bill of materials and CSV export with sheet stock estimates, hardware counts and fastener measurements to verify.
 
 ## 0.2.1 (2026-12-17)

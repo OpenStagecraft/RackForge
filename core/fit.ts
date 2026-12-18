@@ -22,7 +22,7 @@ export function selectReceiver(p: Project, side: 'left' | 'right', receiver: Pro
     if (device === previous.device && owner === previous.owner) continue
     next.adapters[id] = {
       mode: device?.mounts[face]?.length ? 'profile' : 'blank',
-      holes: [], channels: [], reinforced: false,
+      holes: [], channels: [], reinforced: false, ...(p.adapters[id].countersink ? {countersink:p.adapters[id].countersink} : {}),
     }
   }
   // A rear joining bracket needs two receivers. It remains configured for a later pair.

@@ -66,6 +66,9 @@ export function cncReviewFiles(p: Project, library: string, stepScript: string, 
     '## Differences from the plastic proof', '',
     ...(p.fabrication==='sheet' ? ['- The ear STEP files are formed sheet reference solids. Ask the fabricator to develop the flat pattern using its material, tooling and bend allowance. Check all chassis hole locations before ordering.', '- Use externally routed coax jumpers.'] : [
     '- Generated CNC ears may be integral or separately screwed to the adapters. Separate generated ears are exported as their own solid with mounting holes. Use plate stock or review a sheet metal option for wide ears. The chassis screws use the receivers’ existing threads. Rack screws use the rack rails or nuts.']),
+    ...(parts.some(({parameters})=>[parameters.side_holes,parameters.device_holes]
+      .some(holes=>Array.isArray(holes) && holes.some(hole=>Array.isArray(hole) && Number(hole[5])>0)))
+      ? ['- Specify the modeled countersinks as a secondary operation. Confirm the exposed side, included angle, and screw-head diameter on the drawing. See bom.csv.'] : []),
     '- The centre lock and optional rear bracket use through bolts and separate nuts.',
     ...(parts.some(part=>part.taps) ? ['- A screwed-on ear stays separate. Confirm the front thread class, engagement, bottom clearance and screw lengths with the shop.'] : []),
     ...(p.fabrication==='sheet' ? [] : ['- CNC reference solids omit the printed web recesses. Cable grooves keep the central rounded section and omit the printed flares. Specify edge relief and verify actual cable clearance.']),

@@ -11,6 +11,8 @@ RackForge 0.2.1, RF-DT1, PETG, 0.4 mm nozzle.
 - 4 50 ohm BNC bulkhead connectors. Confirm flats, nut wrench access, maximum panel thickness and cable projections against the datasheet.
 - 6 RG316 cables in the selected channels. Choose cable and connector lengths after checking routes and bend radii.
 
+Use bom.csv for flat-head angle, head diameter and length convention. Match the purchased screw to the modeled countersink. Rack slots use flat-bearing heads or washers.
+
 - Left outer adapter: 2 modeled holes. Confirm receiver thread and maximum safe insertion before selecting screws.
 - Left centre adapter: 2 modeled holes. Confirm receiver thread and maximum safe insertion before selecting screws.
 - Right centre adapter: 2 modeled holes. Confirm receiver thread and maximum safe insertion before selecting screws.

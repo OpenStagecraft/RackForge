@@ -26,7 +26,7 @@ export type Layout = {
   centreHalf: number; height: number; canExport: boolean; antennaRoutes?: AntennaRoute[]
 }
 export function holeValues(holes: Hole[]): Value[] {
-  return holes.map(h => [h.u, h.z, h.diameter, h.head?.diameter ?? 0, h.head?.depth ?? 0])
+  return holes.map(h => [h.u, h.z, h.diameter, h.head?.diameter ?? 0, h.head?.depth ?? 0, ...(h.head?.angle ? [h.head.angle] : [])])
 }
 const near = (a: number, b: number, distance: number) => Math.abs(a - b) < distance - 1e-7
 const overlaps = (a: number, spanA: number, b: number, spanB: number) => a < b + spanB - 1e-7 && b < a + spanA - 1e-7
@@ -374,11 +374,12 @@ function planGeometry(p: Project): Layout {
       if (!hole.thread) continue
       const metric = /^M([0-9]+(?:\.[0-9]+)?)/i.exec(hole.thread)
       const diameter = Math.min(metric ? Number(metric[1]) : hole.diameter, hole.diameter)
-      const depth = hole.head?.depth ?? 0
+      const depth = Math.max(0,hole.head?.depth ?? 0)
+      const tapered = !!hole.head?.angle
       screw(`${id}-device-screw-${index+1}`, `${name} chassis screw reference`,
         [x+sign*(width-depth),y0+hole.u,z0+hole.z],
         {axis:'x',direction:sign===1 ? -1 : 1,diameter,length:width-depth+Math.min(hole.maxInsertion ?? 3,3),
-          head:hole.head?.diameter ?? diameter*1.75,headHeight:depth || diameter*0.6},id)
+          head:hole.head?.diameter ?? diameter*1.75,headHeight:depth || diameter*0.6,tapered},id)
     }
     if (holes.length) parts.push({id: `${id}-template`, name: `${name} drilling template`, kind: 'printed',
       module: 'rf_template', args: [depth,h,holeValues(holes)], origin: [x,y0,z0], size: [0,0,0], sign, export: true})
@@ -453,33 +454,42 @@ function planGeometry(p: Project): Layout {
       const {device,holes,options:mounting,face,owner} = adapterFeatures(p,adapter)
       if (!device) return
       const depth = device.chassis.depth
-      const leg = y0 + (holes.length ? Math.min(depth,Math.max(35,...holes.map(hole=>hole.u+hole.diameter/2+wall+4))) : depth)
-      const sideHoles = holes.map(hole=>[y0+hole.u,z0+hole.z,hole.diameter])
+      const leg = y0 + (holes.length ? Math.min(depth,Math.max(35,...holes.map(hole=>hole.u+Math.max(hole.diameter,mounting.countersink?.diameter ?? 0)/2+wall+4))) : depth)
+      const seat = mounting.countersink
+      const sideHoles = holes.map(hole=>[y0+hole.u,z0+hole.z,hole.diameter,
+        ...(seat && hole.head ? [seat.diameter,hole.head.depth,seat.angle] : [])])
       if (width < Math.max(9.5,2*bend) || leg < Math.max(9.5,2*bend)) {
         error('sheet-flange',`${name}: a leg is too short for the assumed 9.5 mm minimum flange and selected bend radius.`)
       }
       if (!holes.length) {
         if (mounting.mode==='blank') uncertain('sheet-drill',`${name}: blank side leg. Measure the existing chassis holes before drilling or ordering.`)
         else error('sheet-holes',`${name}: provide a side mounting pattern or choose a drillable blank.`)
+        if (seat) uncertain('sheet-seat-blank',`${name}: verify the chosen flat-head screw and gauge before cutting the countersink. The blank side leg has no mounting holes.`)
       }
-      if (holes.length) uncertain('sheet-screw',`${name}: check screw insertion and actual head projection against the configured ${sheet.screwProjection} mm allowance. Side holes are straight clearance holes.`)
-      for (const [i,[y,z,d]] of sideHoles.entries()) {
-        const r = d/2+wall
+      if (holes.length) uncertain('sheet-screw',seat
+        ? `${name}: verify the ${seat.angle}° flat-head screw dimensions and safe chassis insertion. The recess is cut from the exposed side.`
+        : `${name}: check screw insertion and actual head projection against the configured ${sheet.screwProjection} mm allowance.`)
+      for (const [i,[y,z,d,head,depth]] of sideHoles.entries()) {
+        const r = Math.max(d,head ?? 0)/2+wall
+        if (seat && (depth<=0 || depth>thickness-0.4+1e-7)) {
+          error('sheet-countersink',`${name}: chassis hole ${i+1} requires a head wider than the hole and at least 0.4 mm of straight bore below the countersink. Check the head size or use thicker sheet.`)
+        }
         if (y-r < Math.max(bend,y0) || y+r > leg || z-r < z0 || z+r > Math.min(rack.panelHeight,z0+device.chassis.height)) {
           error('sheet-hole-edge',`${name}: chassis hole ${i+1} is too close to an edge or the bend.`)
         }
-        if (sideHoles.slice(0,i).some(([oy,oz,od])=>Math.hypot(y-oy,z-oz)<(d+od)/2+wall)) {
+        if (sideHoles.slice(0,i).some(([oy,oz,od,oh])=>Math.hypot(y-oy,z-oz)<(Math.max(d,head ?? 0)+Math.max(od,oh ?? 0))/2+wall)) {
           error('sheet-hole-spacing',`${name}: chassis holes leave insufficient material between openings.`)
         }
       }
       for (const [i,hole] of holes.entries()) {
-        if (!hole.thread || !sheet.screwProjection) continue
+        if (!hole.thread || (!seat && !sheet.screwProjection)) continue
         const metric = /^M([0-9]+(?:\.[0-9]+)?)/i.exec(hole.thread)
         const diameter = Math.min(metric ? Number(metric[1]) : hole.diameter,hole.diameter)
+        const depth = seat ? Math.max(0,hole.head?.depth ?? 0) : 0
         screw(`${id}-device-screw-${i+1}`,`${name} chassis screw reference`,
-          [x+sign*thickness,y0+hole.u,z0+hole.z],
-          {axis:'x',direction:sign===1 ? -1 : 1,diameter,length:thickness+Math.min(hole.maxInsertion ?? 3,3),
-            head:hole.head?.diameter ?? diameter*1.75,headHeight:sheet.screwProjection},id)
+          [x+sign*(thickness-depth),y0+hole.u,z0+hole.z],
+          {axis:'x',direction:sign===1 ? -1 : 1,diameter,length:Math.max(0.1,thickness-depth+Math.min(hole.maxInsertion ?? 3,3)),
+            head:seat?.diameter ?? hole.head?.diameter ?? diameter*1.75,headHeight:seat ? depth : sheet.screwProjection,tapered:!!seat},id)
       }
       for (const zone of [...device.vents ?? [],...device.connectors ?? []].filter(zone=>zone.face===face)) {
         if (zone.u<leg-y0 && zone.z<rack.panelHeight-z0) error('sheet-keepout',`${name}: side leg covers a measured vent or connector.`)

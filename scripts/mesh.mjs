@@ -225,6 +225,19 @@ try {
       }`)
     }
   }
+  const flatHead = {...fixture(),fabrication:'sheet',sheet:{thickness:2.2,radius:1.5,screwProjection:0}}
+  flatHead.adapters.outerLeft.countersink = {angle:90,diameter:6.72}
+  flatHead.adapters.outerRight.countersink = {angle:82,diameter:6}
+  const flatFiles = projectFiles(flatHead,library)
+  for (const ear of plan(flatHead).parts.filter(part=>part.module==='rf_sheet_ear')) {
+    const {thickness,side_holes} = partParameters(ear)
+    render(ear.id+'.scad',flatFiles[ear.id+'.scad'],ear.size,'flat-head-')
+    for (const [y,z,d,head,depth] of side_holes) expectEmpty('tapered exposed-side seat in '+ear.id,`intersection() {
+      ${call(ear)}
+      translate([${thickness-depth},${y},${z}]) rotate([0,90,0])
+        cylinder(d1=${d-0.1},d2=${head-0.1},h=${depth});
+    }`)
+  }
   const ur7 = profile('samson-ur7')
   const bench = defaultProject(ur7,ur7)
   Object.assign(bench.rack,{panelWidth:500,railSpacing:482,usableWidth:470,depth:350})

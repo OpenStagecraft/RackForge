@@ -63,10 +63,12 @@ export function billOfMaterials(p: Project, layout: Layout, metalStock?: MetalSt
     const part = parts.get(id) ?? (p.fabrication==='sheet' ?
       id==='outerLeft' ? leftEar : id==='outerRight' ? rightEar : undefined : undefined)
     if (!part) continue
-    const {holes,face,device} = adapterFeatures(p,id)
+    const {holes,face,device,options} = adapterFeatures(p,id)
     const item = `${part.name} chassis screws`
+    const seat = options.countersink
+    const headStyle = seat ? `Flat-head countersunk, ${seat.angle}° × Ø${millimetres(seat.diameter)}; ` : ''
     if (!holes.length) {
-      add(item,null,`Measure ${device?.model ?? 'receiver'} ${face}-side mounting points`,
+      add(item,null,`${headStyle}Measure ${device?.model ?? 'receiver'} ${face}-side mounting points`,
         'Determine quantity, thread, head size and safe insertion depth from the chassis.')
       continue
     }
@@ -74,11 +76,11 @@ export function billOfMaterials(p: Project, layout: Layout, metalStock?: MetalSt
     const thickness = Number(part.args[sheet ? 2 : 0])
     const groups = new Map<string,BomRow>()
     for (const hole of holes) {
-      const grip = Math.max(0,thickness-(sheet ? 0 : hole.head?.depth ?? 0))
+      const grip = Math.max(0,thickness-(sheet || seat ? 0 : hole.head?.depth ?? 0))
       const thread = hole.thread ?? 'Thread to verify'
-      const specification = `${thread}; grip ${millimetres(grip)}; ${hole.maxInsertion===null ? 'length to verify'
-        : 'under-head limit from profile '+millimetres(grip+hole.maxInsertion)}`
-      const notes = `Clearance hole Ø${millimetres(hole.diameter)}. Confirm minimum thread engagement and actual head fit.`
+      const specification = `${headStyle}${thread}; grip ${millimetres(grip)}; ${hole.maxInsertion===null ? 'length to verify'
+        : (seat ? 'overall length limit from profile ' : 'under-head limit from profile ')+millimetres(grip+hole.maxInsertion)}`
+      const notes = `Clearance hole Ø${millimetres(hole.diameter)}. Confirm minimum thread engagement and actual head fit.${seat ? ` Seat depth ${millimetres(hole.head?.depth ?? 0)}. Flat-head length includes the head.` : ''}`
       const key = specification+'|'+notes
       const group = groups.get(key)
       groups.set(key,{item,quantity:Number(group?.quantity ?? 0)+1,specification,notes})

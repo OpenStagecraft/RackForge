@@ -47,6 +47,24 @@ def cut_bnc(shape, x, y, z, diameter, flat, length, double_flat=False):
     return shape.cut(tool)
 
 
+def device_holes(shape, thickness, holes):
+    for hole in holes:
+        y, z, diameter = hole[:3]
+        shape = shape.cut(bore(diameter, thickness + 2 * E, -E, y, z, X))
+        if len(hole) < 5 or not hole[4]:
+            continue
+        head, depth = hole[3:5]
+        angle = hole[5] if len(hole) > 5 else 0
+        if angle:
+            radius = head / 2 + E * tan(radians(angle / 2))
+            cutter = cq.Solid.makeCone(diameter / 2, radius, depth + E,
+                                       cq.Vector(thickness - depth, y, z), X)
+        else:
+            cutter = bore(head, depth + E, thickness - depth, y, z, X)
+        shape = shape.cut(cutter)
+    return shape
+
+
 def adapter(p, taps, *, cut_channels=True, overlap=0):
     w, d, h = p["width"], p["length"], p["height"]
     b, root_width, crown_width, first = p["dovetail"]
@@ -73,10 +91,7 @@ def adapter(p, taps, *, cut_channels=True, overlap=0):
     elif p["role"] != 0:
         for z in p["lock_z"]:
             shape = shape.cut(bore(p["lock_diameter"], w + 2 * E, -E, p["lock_y"], z, X))
-    for y, z, diameter, head, depth in p["device_holes"]:
-        shape = shape.cut(bore(diameter, w + 2 * E, -E, y, z, X))
-        if depth:
-            shape = shape.cut(bore(head, depth + E, w - depth, y, z, X))
+    shape = device_holes(shape, w, p["device_holes"])
     if cut_channels:
         for z in p["channel_z"]:
             shape = shape.cut(channel(d, z, p["channel_width"], p["channel_depth"]))
@@ -165,8 +180,7 @@ def sheet_ear(p, _):
     bend = cq.Solid.makeCylinder(tangent, h, center).cut(cq.Solid.makeCylinder(r, h, center))
     bend = bend.intersect(box(tangent, tangent, h))
     side = box(t, p["leg_depth"] - tangent, h, 0, tangent)
-    for y, z, d in p["side_holes"]:
-        side = side.cut(bore(d, t + 2 * E, -E, y, z, X))
+    side = device_holes(side, t, p["side_holes"])
     return face.fuse(bend, side)
 
 

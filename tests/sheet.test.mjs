@@ -80,3 +80,38 @@ test('new projects and all built-in presets default to sheet metal', () => {
     assert.ok(layout.parts.some(part=>part.module==='rf_sheet_ear'),preset.id)
   }
 })
+
+test('chassis screw countersinks validate gauge and export tapered seats on both sheet ears', () => {
+  const p = {...fixture(),fabrication:'sheet'}
+  p.adapters.outerLeft.countersink = {diameter:6.72,angle:90}
+  p.adapters.outerRight.countersink = {diameter:6.0,angle:82}
+  assert.ok(plan(p).issues.some(issue=>issue.code==='sheet-countersink'))
+  assert.equal(plan(p).canExport,false)
+  p.sheet = {thickness:2.2,radius:1.5,screwProjection:0}
+  const layout = plan(p)
+  assert.equal(layout.canExport,true)
+  const files = cncReviewFiles(p,library,'','')
+  const manifest = JSON.parse(files['cnc-manifest.json'])
+  for (const [side,angle,diameter] of [['left',90,6.72],['right',82,6]]) {
+    const ear = manifest.parts.find(part=>part.id==='ear-'+side)
+    const hole = ear.parameters.side_holes[0]
+    assert.equal(hole[3],diameter)
+    assert.ok(Math.abs(hole[4]-(diameter-hole[2])/(2*Math.tan(angle*Math.PI/360)))<1e-8)
+    assert.equal(hole[5],angle)
+    assert.match(files['bom.csv'],new RegExp(`Flat-head countersunk, ${angle}°`))
+  }
+  assert.match(files['bom.csv'],/overall length limit from profile 6.2 mm/)
+  assert.match(files['CNC-REVIEW.md'],/countersinks as a secondary operation/)
+  assert.match(projectFiles(p,library)['ear-left.scad'],/6.72, 1.66, 90/)
+  assert.deepEqual(readProject(files['project.json']),p)
+})
+
+test('solid centre adapters support countersinks without altering existing counterbores', () => {
+  const p = {...fixture(),fabrication:'cnc'}
+  p.adapters.innerLeft.countersink = {angle:90,diameter:6.72}
+  const files = cncReviewFiles(p,library,'','')
+  const {parts} = JSON.parse(files['cnc-manifest.json'])
+  assert.equal(parts.find(part=>part.id==='innerLeft').parameters.device_holes[0][5],90)
+  assert.equal(parts.find(part=>part.id==='innerRight').parameters.device_holes[0].length,5)
+  assert.match(files['bom.csv'],/Flat-head countersunk, 90°/)
+})

@@ -24,9 +24,10 @@ function sheetSurfaces(part: Part, exploded: boolean, hasRightReceiver: boolean)
   const front = partSurfaces({...base,origin:world([tangent,0,0]),sign,size:[w-tangent,t,h],
     faceHoles:part.faceHoles?.map(hole=>({...hole,x:hole.x-tangent}))},false,false)
   const holes = part.args[12] as number[][]
-  const side = partSurfaces({...base,size:[leg-tangent,t,h],faceHoles:holes.map(([y,z,diameter])=>
-    ({x:y-tangent,z,diameter,depth:t,travel:0}))},false,false).map(surface=>({
-      ...surface,points:surface.points.map(([u,v,k])=>world([v,u+tangent,k])),
+  const side = partSurfaces({...base,size:[leg-tangent,t,h],faceHoles:holes.map(([y,z,diameter,head,depth])=>
+    ({x:y-tangent,z,diameter,depth:t,travel:0,
+      ...(depth>0 && depth<t ? {seat:{diameter:head,depth,tapered:true}} : {})}))},false,false).map(surface=>({
+      ...surface,points:surface.points.map(([u,v,k])=>world([t-v,u+tangent,k])),
       openings:surface.openings?.map(hole=>({...hole,x:y+dy+tangent+hole.x,z:z+dz+hole.z})),sideOpenings:true,
     }))
   const bend: Surface[] = []

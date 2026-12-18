@@ -151,7 +151,11 @@
       "mode": "blank",
       "holes": [],
       "channels": [],
-      "reinforced": false
+      "reinforced": false,
+      "countersink": {
+        "angle": 90,
+        "diameter": 6.72
+      }
     },
     "innerLeft": {
       "mode": "blank",
@@ -169,7 +173,11 @@
       "mode": "blank",
       "holes": [],
       "channels": [],
-      "reinforced": false
+      "reinforced": false,
+      "countersink": {
+        "angle": 90,
+        "diameter": 6.72
+      }
     }
   },
   "channel": {

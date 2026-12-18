@@ -1,6 +1,6 @@
 import { version } from '../package.json' with { type: 'json' }
-import { screwSizes } from './fasteners.ts'
-import type { HeadStyle, ScrewThread, ThroughScrew } from './fasteners.ts'
+import { countersinkDepth, screwSizes } from './fasteners.ts'
+import type { Countersink, HeadStyle, ScrewThread, ThroughScrew } from './fasteners.ts'
 
 export const INTERFACE = 'RF-DT1'
 export const GENERATOR = version
@@ -13,7 +13,7 @@ export type Hole = {
   diameter: number
   thread: string | null
   maxInsertion: number | null
-  head: { diameter: number; depth: number } | null
+  head: { diameter: number; depth: number; angle?:82|90 } | null
 }
 export type Dimensions = { width: number; height: number; depth: number }
 export type Zone = { face: Side; u: number; z: number; width: number; height: number; projection: number }
@@ -42,7 +42,7 @@ export type Profile = {
 
 export const adapterIds = ['outerLeft', 'innerLeft', 'innerRight', 'outerRight'] as const
 export type AdapterId = typeof adapterIds[number]
-export type AdapterOptions = { mode: 'blank' | 'profile' | 'custom'; holes: Hole[]; channels: number[]; channelSource?: 'manual' | 'profile'; reinforced: boolean }
+export type AdapterOptions = { mode: 'blank' | 'profile' | 'custom'; holes: Hole[]; channels: number[]; channelSource?: 'manual' | 'profile'; reinforced: boolean; countersink?: Countersink }
 export type Ear = { kind: 'printed' | 'metal'; thickness: number; frontBnc: boolean; attachment?: 'auto' | 'screwed' | 'integral' }
 export type Hardware = {
   thread: ScrewThread
@@ -101,7 +101,11 @@ export function adapterMount(p: Project, id: AdapterId) {
 export function adapterFeatures(p: Project, id: AdapterId) {
   const {device,face,owner} = adapterMount(p,id)
   const options = p.adapters[id]
-  const holes = options.mode === 'profile' ? device?.mounts[face] ?? [] : options.mode === 'custom' ? options.holes : []
+  const pattern = options.mode === 'profile' ? device?.mounts[face] ?? [] : options.mode === 'custom' ? options.holes : []
+  const countersink = options.countersink
+  const holes: Hole[] = countersink ? pattern.map(hole=>({...hole,head:{
+    ...countersink,depth:countersinkDepth(countersink.diameter,hole.diameter,countersink.angle),
+  }})) : pattern
   const offsets = device?.cableChannelZ?.[face] ?? []
   const channels = p.fabrication === 'sheet' ? [] : options.channelSource === 'profile' ? offsets.slice(0,options.channels.length) : options.channels
   return {device,face,owner,options,holes,channels,offsets}

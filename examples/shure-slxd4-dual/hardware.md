@@ -7,6 +7,8 @@ RackForge 0.2.1, RF-DT1, PETG, 0.4 mm nozzle.
 - Four metal M3 nuts. Check actual across flats and thickness against the pockets.
 - Two M3 × 0.5 by 20 mm socket-head centre through screws (length under head), four washers and two matching locking nuts. Check service clearance at the rear tail.
 
+Use bom.csv for flat-head angle, head diameter and length convention. Match the purchased screw to the modeled countersink. Rack slots use flat-bearing heads or washers.
+
 - Left outer adapter: drillable blank. Confirm receiver thread and maximum safe insertion before selecting screws.
 - Left centre adapter: drillable blank. Confirm receiver thread and maximum safe insertion before selecting screws.
 - Right centre adapter: drillable blank. Confirm receiver thread and maximum safe insertion before selecting screws.

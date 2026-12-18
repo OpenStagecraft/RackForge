@@ -46,9 +46,15 @@ export function interconnect(p: {fasteners?: {centre?:ThroughScrew;rear?:Through
   return {...screw,...screwSizes[screw.thread]}
 }
 
+export type Countersink = {angle:82|90; diameter:number}
+export const metricCountersink: Countersink = {angle:90,diameter:screwSizes.M3.flatHead}
+export function countersinkDepth(mouth:number, bore:number, angle:number) {
+  return (mouth-bore)/(2*Math.tan(angle*Math.PI/360))
+}
+
 export function earSeat(hw: Hardware) {
   const angle = hw.headStyle === 'countersunk' ? headAngle(hw.thread) : 0
-  const depth = angle ? Math.max(0,(hw.headDiameter-hw.clearance)/(2*Math.tan(angle*Math.PI/360))) : hw.headDepth
+  const depth = angle ? Math.max(0,countersinkDepth(hw.headDiameter,hw.clearance,angle)) : hw.headDepth
   return {angle,depth,bearingOffset:angle ? 0 : depth}
 }
 

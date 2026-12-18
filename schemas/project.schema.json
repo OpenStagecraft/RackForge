@@ -1,6 +1,15 @@
 {
   "type": "object",
   "definitions": {
+    "countersink": {
+      "type": "object",
+      "properties": {
+        "diameter": {"type":"number","exclusiveMinimum":0,"maximum":50},
+        "angle": {"enum":[82,90]}
+      },
+      "required":["diameter","angle"],
+      "additionalProperties":false
+    },
     "joiningThread": { "enum": ["M3", "M4", "M5", "#4-40", "#6-32", "#8-32"] },
     "screwLength": { "type": "number", "exclusiveMinimum": 0, "maximum": 2000 },
     "throughScrew": {
@@ -367,6 +376,7 @@
             "reinforced": {
               "type": "boolean"
             },
+            "countersink": {"$ref":"#/definitions/countersink"},
             "channelSource": {
               "enum": [
                 "manual",
@@ -488,6 +498,7 @@
             "reinforced": {
               "type": "boolean"
             },
+            "countersink": {"$ref":"#/definitions/countersink"},
             "channelSource": {
               "enum": [
                 "manual",
@@ -609,6 +620,7 @@
             "reinforced": {
               "type": "boolean"
             },
+            "countersink": {"$ref":"#/definitions/countersink"},
             "channelSource": {
               "enum": [
                 "manual",
@@ -730,6 +742,7 @@
             "reinforced": {
               "type": "boolean"
             },
+            "countersink": {"$ref":"#/definitions/countersink"},
             "channelSource": {
               "enum": [
                 "manual",

@@ -114,7 +114,7 @@ export function hardwareList(p: Project, layout: Layout): string {
       '- Secure the BNC bulkheads with their own panel nuts before fastening the plate to the carrier. Keep the inboard plugs and both tool paths accessible.'] : []),
     ...(bncCount ? [`- ${bncCount} 50 ohm BNC bulkhead connectors. Confirm flats, nut wrench access, maximum panel thickness and cable projections against the datasheet.`] : []),
     ...(channelCount ? [`- ${channelCount} RG316 cables in the selected channels. Choose cable and connector lengths after checking routes and bend radii.`] : []),
-    '',
+    '', 'Use bom.csv for flat-head angle, head diameter and length convention. Match the purchased screw to the modeled countersink. Rack slots use flat-bearing heads or washers.', '',
     ...screwEntries.map(part => {
       const count = (part.args[10] as Value[]).length
       return `- ${part.name}: ${count ? count + ' modeled holes' : 'drillable blank'}. Confirm receiver thread and maximum safe insertion before selecting screws.`

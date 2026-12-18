@@ -1,5 +1,6 @@
 import samsonData from '../profiles/samson-ur7.json' with { type: 'json' }
 import shureData from '../profiles/shure-slxd4.json' with { type: 'json' }
+import { metricCountersink } from './fasteners.ts'
 import { fitReceiverGeometry } from './fit.ts'
 import { readProfile } from './io.ts'
 import { customProfile, defaultProject, rackEnvelope } from './model.ts'
@@ -25,6 +26,10 @@ export function createPreset(id: PresetId, fabrication: NonNullable<Project['fab
   const right = id === 'samson-cnc' ? samson : id === 'mixed' || id === 'shure' ? shure : null
   const p = defaultProject(structuredClone(left),structuredClone(right))
   if (id === 'compact-single') p.rack = rackEnvelope('10-inch')
-  if (fabrication==='sheet' && id==='samson-cnc') p.centreWidth = 11
+  if (fabrication==='sheet') {
+    p.adapters.outerLeft.countersink = {...metricCountersink}
+    p.adapters.outerRight.countersink = {...metricCountersink}
+    if (id==='samson-cnc') p.centreWidth = 11
+  }
   return fitReceiverGeometry({...p,fabrication})
 }

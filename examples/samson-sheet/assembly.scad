@@ -14,7 +14,9 @@
 // UNVERIFIED: Left centre adapter is drillable. Locate the existing screws before drilling. Keep clear of the joint, channels and ear hardware.
 // UNVERIFIED: Right centre adapter is drillable. Locate the existing screws before drilling. Keep clear of the joint, channels and ear hardware.
 // UNVERIFIED: Left rack ear: blank side leg. Measure the existing chassis holes before drilling or ordering.
+// UNVERIFIED: Left rack ear: verify the chosen flat-head screw and gauge before cutting the countersink. The blank side leg has no mounting holes.
 // UNVERIFIED: Right rack ear: blank side leg. Measure the existing chassis holes before drilling or ordering.
+// UNVERIFIED: Right rack ear: verify the chosen flat-head screw and gauge before cutting the countersink. The blank side leg has no mounting holes.
 // UNVERIFIED: Measure usable rack depth, connector projection and rear service room.
 // RackForge modular geometry. All dimensions in mm.
 // Local adapter: +X away from chassis, +Y aft, +Z up.
@@ -56,8 +58,13 @@ module rf_socket(w, z, last, fit, spec) {
 module rf_device_holes(w, holes) {
     for (hole=holes) {
         rf_x_bore(-rf_e, hole[0], hole[1], hole[2], w+2*rf_e);
-        if (hole[4] > 0)
-            rf_x_bore(w-hole[4],hole[0],hole[1],hole[3],hole[4]+rf_e);
+        if (len(hole)>4 && hole[4]>0) {
+            if (len(hole)>5 && hole[5]>0)
+                translate([w-hole[4],hole[0],hole[1]]) rotate([0,90,0])
+                    cylinder(d1=hole[2],d2=hole[3]+2*rf_e*tan(hole[5]/2),h=hole[4]+rf_e);
+            else
+                rf_x_bore(w-hole[4],hole[0],hole[1],hole[3],hole[4]+rf_e);
+        }
     }
 }
 
@@ -249,8 +256,7 @@ module rf_sheet_ear(w,h,t,r,leg,rail_x,rail_spacing,rail_d,travel,bnc_x,bnc_d,bn
         }
         difference() {
             translate([0,bend,0]) cube([t,leg-bend,h]);
-            for (hole=holes)
-                rf_x_bore(-rf_e,hole[0],hole[1],hole[2],t+2*rf_e);
+            rf_device_holes(t,holes);
         }
     }
 }

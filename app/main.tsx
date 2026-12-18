@@ -6,7 +6,7 @@ import type { AdapterId, Hole, Profile, Project, RackSize } from '../core/model.
 import { projectProblem, readProfile, readProject } from '../core/io.ts'
 import { integralEar, plan, rackSlotTravel, wideEarThreshold } from '../core/geometry.ts'
 import type { FastenerFit } from '../core/geometry.ts'
-import { earSeat, interconnect, screwLengthLabel, screwLengths, screwSizes, threadCallout } from '../core/fasteners.ts'
+import { earSeat, metricCountersink, interconnect, screwLengthLabel, screwLengths, screwSizes, threadCallout } from '../core/fasteners.ts'
 import type { ScrewThread } from '../core/fasteners.ts'
 import { nativeAntenna } from '../core/antenna.ts'
 import { createPreset, presetProfiles, presets } from '../core/presets.ts'
@@ -239,6 +239,18 @@ function App() {
         {a.channelSource === 'profile' && a.channels.length > 0 &&
           <p className="micro">{suggested?.length ? `Profile heights: ${suggested.slice(0,a.channels.length).map(mm).join(', ')}` : 'This device side has no recorded channel heights.'}</p>}</>}
       </div>
+      <Toggle checked={!!a.countersink} change={v=>editable(draft=>{
+        if (v) draft.adapters[key].countersink={...metricCountersink}
+        else delete draft.adapters[key].countersink
+      })}>Countersink chassis screw holes</Toggle>
+      {a.countersink && <div className="fields">
+        <Select label="Flat-head included angle" value={String(a.countersink.angle)} options={ [['90','90° metric'],['82','82° inch']] }
+          onChange={v=>editable(d=>{if (d.adapters[key].countersink) d.adapters[key].countersink.angle=v==='82' ? 82 : 90})}/>
+        {field('Flat-head diameter (mm)',a.countersink.diameter,(d,v)=>{
+          if (d.adapters[key].countersink) d.adapters[key].countersink.diameter=v
+        })}
+        <p className="micro">Match the actual screw drawing. This applies to each hole on this adapter.</p>
+      </div>}
       {!sheet && key.startsWith('outer') && <Toggle checked={a.reinforced} change={v=>editable(draft=>{draft.adapters[key].reinforced=v})}>Recess web between known screw pads</Toggle>}
       {a.mode==='custom' && <>
         <p className="micro">Measure Y rearward from the device front and Z up from the chassis bottom.</p>
@@ -247,11 +259,11 @@ function App() {
             value={hole[k]} onChange={n=>n!==null && update(i,item=>{item[k]=n})}/>)}
           <label>Chassis thread<input value={hole.thread ?? ''} placeholder="Unknown" onChange={e=>update(i,item=>{item.thread=e.target.value || null})}/></label>
           <Numeric label="Max insertion (mm)" nullable value={hole.maxInsertion} onChange={v=>update(i,item=>{item.maxInsertion=v})}/>
-          <Toggle checked={!!hole.head} change={v=>update(i,item=>{item.head=v ? {diameter:6,depth:2} : null})}>Add head recess</Toggle>
+          {!a.countersink && !(sheet && key.startsWith('outer')) && <><Toggle checked={!!hole.head} change={v=>update(i,item=>{item.head=v ? {diameter:6,depth:2} : null})}>Add head recess</Toggle>
           {hole.head && <>
             <Numeric label="Head diameter (mm)" value={hole.head.diameter} onChange={v=>v!==null && update(i,item=>{if (item.head) item.head.diameter=v})}/>
             <Numeric label="Head recess depth (mm)" value={hole.head.depth} onChange={v=>v!==null && update(i,item=>{if (item.head) item.head.depth=v})}/>
-          </>}
+          </>}</>}
         </div><button type="button" onClick={()=>editable(draft=>{draft.adapters[key].holes.splice(i,1)})}>Remove hole</button></fieldset>)}
         <button type="button" disabled={a.holes.length>=32} onClick={()=>editable(draft=>{
           draft.adapters[key].holes.push({u:25,z:9,diameter:3.4,thread:null,maxInsertion:null,head:null})

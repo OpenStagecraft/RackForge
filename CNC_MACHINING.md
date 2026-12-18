@@ -50,3 +50,9 @@ Download the sheet metal review package and use the included STEP exporter. Each
 The UR7 example reserves 3.5 mm per side for 1.5 mm sheet and 2 mm screw-head projection. It budgets an 11 mm centre and 1 mm installation clearance. Its legs have no measured UR7 chassis hole pattern. Verify geometry with both receivers supported before committing to material, gauge or an installation. Route relocated coax externally.
 
 The included BOM estimates each 90° ear blank using the straight lengths between the bend tangencies plus the neutral-axis bend allowance. It uses K = 0.4 for planning. Confirm the actual K-factor and flat pattern with the shop for the chosen stock and tooling. [SendCutSend bend allowance calculator](https://sendcutsend.com/bending-calculator/)
+
+### Countersunk chassis screws
+
+In an adapter’s settings, enable **Countersink chassis screw holes** and enter the purchased screw’s head diameter and included angle. RackForge generates the tapered seat from the exposed face in both STEP and OpenSCAD. The BOM specifies flat-head hardware and measures its length including the head. A drillable blank has no seats until you provide the hole pattern.
+
+The sheet design check reserves at least 0.4 mm of straight bore below the seat. For example, a 6.72 mm head with a 90° included angle and 3.4 mm clearance hole requires 1.66 mm of countersink depth. Use thicker stock or a documented smaller head if the selected gauge is insufficient. Confirm the countersinking operation with the fabricator. Rack slots use flat-bearing hardware with adequate washer or head coverage.
