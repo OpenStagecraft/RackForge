@@ -1,4 +1,4 @@
-// RackForge 0.2.1 • coupon-0.15-female
+// RackForge 0.2.2 • coupon-0.15-female
 // Mating interface: RF-DT1 • units: mm
 // Plastic fit proof. Keep equipment independently supported during fit checks.
 

@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.2 (2026-12-17)
 
 - Add a live bill of materials and CSV export with sheet stock estimates, hardware counts and fastener measurements to verify.
 
