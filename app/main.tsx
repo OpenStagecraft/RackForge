@@ -17,6 +17,7 @@ import library from '../cad/rackforge.scad?raw'
 import cncStepScript from '../cad/cnc-step.py?raw'
 import cncRequirements from '../requirements-cnc.txt?raw'
 import { Preview } from './Preview.tsx'
+import { Welcome } from './Welcome.tsx'
 import './style.css'
 
 const otherProfiles = import.meta.glob<Profile>(
@@ -257,8 +258,8 @@ function App() {
     </Settings>
   }
   return <>
-    <header className="mast"><div><span className="brand-mark" aria-hidden="true">▰</span><h1>RackForge</h1><span className="tag">v{GENERATOR} prototype</span></div>
-      <p>Design modular rack adapters, print a fit proof, and prepare metal parts for CNC review.</p></header>
+    <header className="mast"><div><span className="brand-mark" aria-hidden="true">▰</span><h1>RackForge</h1><span className="tag">v{GENERATOR} prototype</span><Welcome/></div>
+      <p>Design modular rack adapters, print a fit proof, and prepare sheet metal and CNC parts for fabrication review.</p></header>
     <main>
       <aside className="card configuration">
         <h2>Configuration</h2>
