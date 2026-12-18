@@ -3,6 +3,7 @@ import test from 'node:test'
 import { horizontalSlotOutline, previewCorners } from '../app/previewLayout.ts'
 import { renderPreview } from '../app/previewRender.ts'
 import { plan } from '../core/geometry.ts'
+import { createPreset } from '../core/presets.ts'
 import { defaultProject } from '../core/model.ts'
 import { profile, rfFixture } from './fixture.mjs'
 
@@ -85,5 +86,33 @@ test('overlapping parts use per-pixel depth independent of draw order', () => {
     assert.equal(front.owners[front.pixelAt([0,-3.1,11])],3)
     assert.notEqual(front.owners[front.pixelAt([0,9,11])],3)
     assert.deepEqual(front.pixels,reverse.pixels)
+  }
+})
+
+test('BNC openings are visible from the rack front and rear with connectors hidden', () => {
+  const front = createPreset('single')
+  front.leftEar.frontBnc = true
+  const rear = rfFixture()
+  rear.bnc.flat = 5
+  rear.bnc.rearDoubleFlat = true
+  for (const [project,id,angle] of [[front,'ear-left',0],[rear,'rear-bnc-panel',180]]) {
+    const parts = plan(project).parts
+    const panel = parts.find(part=>part.id===id)
+    const cutouts = panel.faceHoles.filter(hole=>hole.flat!==undefined)
+    const exposed = frame([panel],angle)
+    const attached = frame([panel,...parts.filter(part=>part.module==='rf_bulkhead')],angle)
+    assert.equal(cutouts.length,id==='ear-left' ? 1 : 4)
+    for (const hole of cutouts) {
+      const x = panel.origin[0]+(panel.sign ?? 1)*hole.x
+      const point = [x,panel.origin[1]+hole.depth/2,panel.origin[2]+hole.z]
+      assert.equal(exposed.owners[exposed.pixelAt(point)],0)
+      assert.ok(attached.owners[attached.pixelAt(point)]>1)
+      if (hole.doubleFlat) {
+        const faceY = panel.origin[1]+hole.depth
+        for (const sign of [-1,1]) {
+          assert.equal(exposed.owners[exposed.pixelAt([x+sign*6,faceY,point[2]])],1)
+        }
+      }
+    }
   }
 })

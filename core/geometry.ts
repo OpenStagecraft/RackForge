@@ -16,7 +16,7 @@ export type Fastener = {axis: 'x'|'y'; direction: 1|-1; diameter: number; length
 export type Part = {
   id: string; name: string; kind: Kind; module: string; args: Value[]
   origin: Vec; size: Vec; sign?: 1 | -1; export?: boolean
-  fastener?: Fastener; faceHoles?: {x:number; z:number; diameter:number; travel:number; depth:number; seat?:{depth:number; diameter:number; tapered:boolean}}[]; attachedTo?: string
+  fastener?: Fastener; faceHoles?: {x:number; z:number; diameter:number; travel:number; depth:number; flat?:number; doubleFlat?:boolean; seat?:{depth:number; diameter:number; tapered:boolean}}[]; attachedTo?: string
 }
 export type FastenerFit = {thread:ScrewThread; minimum:number; maximum:number; recommended?:number; selected?:number}
 export type Layout = {
@@ -424,6 +424,7 @@ function planGeometry(p: Project): Layout {
         uncertain('front-bnc-clearance', `${name}: verify the actual bulkhead, RF plug and bend clearance behind the rail.`)
         parts.push({id: `front-bnc-${index}`, name: 'Front BNC bulkhead envelope', kind: 'metal', module: 'rf_bulkhead',
           args: [bnc.bodyDiameter,bnc.diameter,flat,thickness,3,13,sign],
+          attachedTo:index ? right ? 'ear-right' : 'blanking-panel' : 'ear-left',
           origin: [x + sign * bncX,-3,rack.panelHeight/2], size: [bnc.bodyDiameter,thickness+16,bnc.bodyDiameter]})
       }
     }
@@ -433,7 +434,7 @@ function planGeometry(p: Project): Layout {
     const faceHoles: NonNullable<Part['faceHoles']> = rackZ.map(z=>({x:railX,z,diameter:rack.railHoleDiameter,travel:slotTravel,depth:thickness}))
     if (!integral) faceHoles.push(...earBoltZ.map(z=>({x:bossX,z,diameter:hw.clearance,travel:0,depth:thickness,
       ...(seat.depth>0 ? {seat:{depth:seat.depth,diameter:hw.headDiameter,tapered:!!seat.angle}} : {})})))
-    if (options.frontBnc) faceHoles.push({x:bncX,z:rack.panelHeight/2,diameter:bnc.diameter,travel:0,depth:thickness})
+    if (options.frontBnc) faceHoles.push({x:bncX,z:rack.panelHeight/2,diameter:bnc.diameter,travel:0,depth:thickness,flat})
     const rackDiameter = Math.min(6,rack.railHoleDiameter*0.9)
     for (const [hole,z] of rackZ.entries()) {
       screw(`${id}-rack-screw-${hole+1}`, `${name} rack screw reference`,[x+sign*railX,0,z],
@@ -603,7 +604,7 @@ function planGeometry(p: Project): Layout {
       parts.push({id:'rear-bnc-panel',name:'Removable rear BNC mounting plate',kind:'printed',
         module:'rf_bnc_panel',faceHoles:[
           ...panelBoltZ.map(z=>({x:rearWidth/2,z,diameter:rearScrew.clearance,travel:0,depth:panelT})),
-          ...portX.map(x=>({x,z:plateHalfH,diameter:bnc.diameter,travel:0,depth:panelT})),
+          ...portX.map(x=>({x,z:plateHalfH,diameter:bnc.diameter,travel:0,depth:panelT,flat,doubleFlat:bnc.rearDoubleFlat})),
         ],args:[rearWidth,2*plateHalfH,panelT,panelBoltZ,rearScrew.clearance,portX,bnc.diameter,flat,
           bnc.rearDoubleFlat ?? false,strainRelief],
         origin:[rearX,y0+plateY,z0+plateZ],size:[rearWidth,panelT,2*plateHalfH],export:true})
@@ -611,7 +612,7 @@ function planGeometry(p: Project): Layout {
     for (let i=0;i<ports;i++) {
       parts.push({id:`rear-bnc-${i+1}`,name:'Rear BNC bulkhead envelope',kind:'metal',module:'rf_bulkhead',
         args:[bnc.bodyDiameter,bnc.diameter,flat,panelT,plugDepth,plugDepth,1,bnc.rearDoubleFlat ?? false],
-        origin:[centreX+offsets[i],y0+plateY-plugDepth,z0+h/2],
+        attachedTo:'rear-bnc-panel',origin:[centreX+offsets[i],y0+plateY-plugDepth,z0+h/2],
         size:[bnc.bodyDiameter,panelT+2*plugDepth,bnc.bodyDiameter]})
     }
   }

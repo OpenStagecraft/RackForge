@@ -10,10 +10,13 @@ export function Preview({layout}: {layout: Layout}) {
   const [exploded,setExploded] = useState(false)
   const [selected,setSelected] = useState('')
   const [showScrews,setShowScrews] = useState(true)
+  const [showBulkheads,setShowBulkheads] = useState(false)
+  const hasBulkheads = layout.parts.some(part=>part.module==='rf_bulkhead')
   const label = useId()
   const canvas = useRef<HTMLCanvasElement>(null)
   const frame = useRef<{owners:Uint16Array; parts:Part[]}|null>(null)
-  const visible = useMemo(()=>layout.parts.filter(part=>part.size.every(n=>n>0) && (showScrews || !part.fastener)),[layout,showScrews])
+  const visible = useMemo(()=>layout.parts.filter(part=>part.size.every(n=>n>0) && (showScrews || !part.fastener) &&
+    (showBulkheads || part.module!=='rf_bulkhead')),[layout,showScrews,showBulkheads])
   const active = visible.some(part=>part.id===selected) ? selected : ''
 
   useEffect(()=>{
@@ -58,7 +61,7 @@ export function Preview({layout}: {layout: Layout}) {
   }
 
   return <section className="card preview">
-    <div className="section-title"><div><h2 id={label}>Assembly preview</h2><p className="muted">Planning envelopes with screw references. Open assembly.scad for the modeled solids.</p></div>
+    <div className="section-title"><div><h2 id={label}>Assembly preview</h2><p className="muted">Planning preview. Rotate to see front and rear cutouts. Open assembly.scad for the modeled solids.</p></div>
       <button type="button" aria-pressed={exploded} onClick={()=>setExploded(!exploded)}>{exploded ? 'Assembled view' : 'Exploded view'}</button></div>
     <canvas ref={canvas} role="img" aria-labelledby={label} className="model"
       onPointerMove={event=>{
@@ -72,7 +75,8 @@ export function Preview({layout}: {layout: Layout}) {
       }}/>
     <div className="viewer-tools">
       <label className="toggle"><input type="checkbox" checked={showScrews} onChange={e=>setShowScrews(e.target.checked)}/> Show screws</label>
-      <label>Rotate <input type="range" min="-75" max="75" value={angle} onChange={e=>setAngle(Number(e.target.value))}/></label>
+      {hasBulkheads && <label className="toggle"><input type="checkbox" checked={showBulkheads} onChange={e=>setShowBulkheads(e.target.checked)}/> Show BNC connectors</label>}
+      <label>Rotate <input type="range" min="-180" max="180" value={angle} onChange={e=>setAngle(Number(e.target.value))}/></label>
       <label>Highlight <select value={active} onChange={e=>setSelected(e.target.value)}>
         <option value="">All parts</option>
         {visible.map(part=><option value={part.id} key={part.id}>{part.name}</option>)}

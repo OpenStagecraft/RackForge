@@ -18,7 +18,7 @@ export function explodedOffset(part: Part, hasRightReceiver: boolean): Vec {
   const ear = ['ear-left','ear-right','blanking-panel'].includes(group)
   const y = group.startsWith('rear-bnc-') ? 52 : part.module === 'rf_rear' ? 22
     : ear || group.startsWith('front-bnc-') ? -18 : 0
-  const z = part.kind === 'device' ? 0 : part.attachedTo ? 12 : part.kind === 'metal' ? 25 : 12
+  const z = part.kind === 'device' ? 0 : ear || part.attachedTo ? 12 : part.kind === 'metal' ? 25 : 12
   if (part.fastener && part.attachedTo) {
     const travel = -part.fastener.direction * 8
     return part.fastener.axis === 'x' ? [x+travel,y,z] : [x,y+travel,z]

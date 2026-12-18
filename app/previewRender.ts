@@ -9,7 +9,7 @@ export const paint: Record<Kind,string[]> = {
   rf: ['#ffb45c','#ab661b','#ffce89'],
 }
 
-type Cutout = {x:number; z:number; diameter:number; travel:number}
+type Cutout = {x:number; z:number; diameter:number; travel:number; flat?:number; doubleFlat?:boolean; sign?:1|-1}
 type Surface = {points:Vec[]; color:string; openings?:Cutout[]; sideOpenings?:boolean}
 const boxFaces = [[0,1,3,2],[2,3,7,6],[0,1,5,4],[0,2,6,4],[1,3,7,5],[4,5,7,6]]
 
@@ -44,7 +44,47 @@ function sheetSurfaces(part: Part, exploded: boolean, hasRightReceiver: boolean)
   return [...front.filter((_,i)=>i!==3),...side.filter((_,i)=>i!==3),...bend]
 }
 
+function cutoutOutline(diameter:number, travel:number, flat=0, doubleFlat=false): [number,number][] {
+  let outline = horizontalSlotOutline(diameter,travel)
+  if (!flat) return outline
+  // Clip the circular outline at each specified anti-rotation flat.
+  for (const sign of doubleFlat ? [1,-1] : [1]) {
+    outline = outline.flatMap((point,i): [number,number][]=>{
+      const next = outline[(i+1)%outline.length]
+      const inside = sign*point[0]<=flat
+      if (inside === (sign*next[0]<=flat)) return inside ? [point] : []
+      const x = flat*sign
+      const z = point[1]+(next[1]-point[1])*(x-point[0])/(next[0]-point[0])
+      return inside ? [point,[x,z]] : [[x,z]]
+    })
+  }
+  return outline
+}
+
+function bulkheadSurfaces(part: Part, exploded: boolean, hasRightReceiver: boolean): Surface[] {
+  const [body,opening,flat,panel,before,after,handedness] = part.args.slice(0,7).map(Number)
+  const [dx,dy,dz] = exploded ? explodedOffset(part,hasRightReceiver) : [0,0,0]
+  const [x,y,z] = part.origin
+  const colors = paint.metal
+  const cylinder = (start:number,depth:number,outline:[number,number][],sign=1): Surface[] => {
+    const ring = (offset:number): Vec[] => outline.map(([u,v])=>[x+dx+sign*u,y+dy+offset,z+dz+v])
+    const a=ring(start), b=ring(start+depth)
+    return [
+      ...a.map((point,i)=>({
+        points:[point,a[(i+1)%a.length],b[(i+1)%a.length],b[i]],
+        color:colors[point[0]>=x+dx ? 0 : 1],
+      })),
+      {points:a,color:colors[2]}, {points:b,color:colors[2]},
+    ]
+  }
+  const barrel = cutoutOutline(body,0)
+  const shank = cutoutOutline(opening-0.15,0,Math.max(0,flat-0.075),Boolean(part.args[7]))
+  return [...cylinder(0,before,barrel),...cylinder(before,panel,shank,handedness),
+    ...cylinder(before+panel,after,barrel)]
+}
+
 function partSurfaces(part: Part, exploded: boolean, hasRightReceiver: boolean): Surface[] {
+  if (part.module==='rf_bulkhead') return bulkheadSurfaces(part,exploded,hasRightReceiver)
   if (part.module==='rf_sheet_ear') return sheetSurfaces(part,exploded,hasRightReceiver)
   if (part.fastener) return fastenerFaces(part,exploded,hasRightReceiver)
   const size: Vec = part.module==='rf_ear' ? [part.size[0],Number(part.args[2]),part.size[2]] : part.size
@@ -52,7 +92,7 @@ function partSurfaces(part: Part, exploded: boolean, hasRightReceiver: boolean):
   const [x,y,z] = corners[0]
   const sign = part.sign ?? 1
   const colors = paint[part.kind]
-  const cutouts = (part.faceHoles ?? []).map(hole=>({...hole,x:x+sign*hole.x,z:z+hole.z}))
+  const cutouts = (part.faceHoles ?? []).map(hole=>({...hole,x:x+sign*hole.x,z:z+hole.z,sign}))
   const surfaces: Surface[] = boxFaces.map((face,index)=>({
     points:face.map(i=>corners[i]), color:colors[index===5 ? 2 : index===2 ? 0 : 1],
     openings:index===2 ? cutouts.map(hole=>({...hole,diameter:hole.seat?.diameter ?? hole.diameter}))
@@ -61,8 +101,8 @@ function partSurfaces(part: Part, exploded: boolean, hasRightReceiver: boolean):
   // The front and rear faces are perforated. The material still has interior
   // bore walls and, where configured, a tapered seat or a counterbore shoulder.
   for (const hole of cutouts) {
-    const ring = (depth:number, diameter=hole.diameter): Vec[] => horizontalSlotOutline(diameter,hole.travel)
-      .map(([u,v])=>[hole.x+u,y+depth,hole.z+v])
+    const ring = (depth:number, diameter=hole.diameter): Vec[] => cutoutOutline(diameter,hole.travel,hole.flat,hole.doubleFlat)
+      .map(([u,v])=>[hole.x+sign*u,y+depth,hole.z+v])
     const rings = [ring(0,hole.seat?.diameter)]
     if (hole.seat) {
       if (!hole.seat.tapered) rings.push(ring(hole.seat.depth,hole.seat.diameter))
@@ -97,8 +137,10 @@ function camera(points: Vec[], angle: number, width: number, height: number) {
 }
 
 function insideOpening(worldX: number, worldZ: number, cutouts: Cutout[]) {
-  return cutouts.some(({x,z,travel,diameter}) => {
-    const dx = Math.max(0,Math.abs(worldX-x)-travel/2)
+  return cutouts.some(({x,z,travel,diameter,flat,doubleFlat,sign=1}) => {
+    const localX = sign*(worldX-x)
+    if (flat && (doubleFlat ? Math.abs(localX) : localX)>flat) return false
+    const dx = Math.max(0,Math.abs(localX)-travel/2)
     const dz = worldZ-z
     return dx*dx+dz*dz < diameter*diameter/4
   })

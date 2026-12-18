@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Show BNC cutouts by default in the assembly preview. Installed bulkheads can be shown separately, and rotation now reaches the rear face.
+
 - Add a chassis mounting leg to the right sheet metal blanking panel for single-receiver layouts.
 
 ## 0.2.0 (2026-12-17)
