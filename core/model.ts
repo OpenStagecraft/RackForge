@@ -1,8 +1,9 @@
+import { version } from '../package.json' with { type: 'json' }
 import { screwSizes } from './fasteners.ts'
 import type { HeadStyle, ScrewThread, ThroughScrew } from './fasteners.ts'
 
 export const INTERFACE = 'RF-DT1'
-export const GENERATOR = '0.1.1'
+export const GENERATOR = version
 
 export type Side = 'left' | 'right' | 'rear' | 'front'
 export type Vec = [number, number, number]

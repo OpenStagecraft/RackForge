@@ -1,6 +1,6 @@
 # Hardware and assembly notes
 
-RackForge 0.1.1, RF-DT1, PETG, 0.4 mm nozzle.
+RackForge 0.2.0, RF-DT1, PETG, 0.4 mm nozzle.
 
 - Four rack screws and matching washers or cage nuts for your rails. Rack slots add 2 mm total left/right travel around each 7.2 mm clearance opening. Use washers or heads that fully bridge the slots.
 - The sheet ears attach directly to the chassis. Match screw length to the sheet thickness and receiver insertion depth. Route coax jumpers externally.

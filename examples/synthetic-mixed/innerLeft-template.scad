@@ -1,4 +1,4 @@
-// RackForge 0.1.1 • Left centre adapter drilling template
+// RackForge 0.2.0 • Left centre adapter drilling template
 // Mating interface: RF-DT1 • units: mm
 // Plastic fit proof. Keep equipment independently supported during fit checks.
 // Left: synthetic-197-42-152 revision 1 | right: synthetic-204-43-169 revision 1

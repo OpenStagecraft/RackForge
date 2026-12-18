@@ -2,6 +2,8 @@
 
 RackForge designs modular rack mounts for wireless receivers. Print plastic fit proofs, then prepare native STEP solids for CNC machining review. It includes an experimental sliding joint, interchangeable rack ears, drillable adapters, optional RG316 channels and rear bulkhead brackets.
 
+See the [changelog](CHANGELOG.md) for release notes.
+
 ## Run locally
 
 Requires Node.js 22.12 or newer. OpenSCAD is required for local mesh rendering.
