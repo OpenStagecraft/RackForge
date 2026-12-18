@@ -14,7 +14,7 @@ export function nativeAntenna(profile: Profile | null): Location | null {
 }
 
 export function needsCentreAntennaChannel(p: Project): boolean {
-  return !!p.right && sides.some(side=>{
+  return p.fabrication !== 'sheet' && !!p.right && sides.some(side=>{
     const profile = p[side]
     const native = nativeAntenna(profile)
     const target = p.antennaTargets?.[side]
@@ -78,7 +78,7 @@ export function resolveAntennaRouting(p: Project, inspect: Inspect, requiredCent
         message:`${profile.model}: enter a known front or rear antenna location and one or two connectors before planning relocation.`})
       continue
     }
-    const order = channelOrder(project,side)
+    const order = p.fabrication === 'sheet' ? [] : channelOrder(project,side)
     let candidate: Project | null = project
     let missing: AdapterId | null = null
     for (const id of order.slice(0,count)) {
@@ -100,7 +100,7 @@ export function resolveAntennaRouting(p: Project, inspect: Inspect, requiredCent
     }
     project = candidate
     counts[target] += count
-    routes.push({side,target,channels:count,externalPanel:false})
+    routes.push({side,target,channels:order.length ? count : 0,externalPanel:false})
   }
   for (const target of ['front','rear'] as const) {
     const required = counts[target]

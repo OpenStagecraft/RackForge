@@ -906,7 +906,17 @@
       },
       "additionalProperties": false
     },
-    "fabrication": { "enum": ["cnc", "proof"] },
+    "fabrication": { "enum": ["cnc", "proof", "sheet"] },
+    "sheet": {
+      "type": "object",
+      "properties": {
+        "thickness": {"type":"number","minimum":0.6,"maximum":6.35},
+        "radius": {"type":"number","exclusiveMinimum":0,"maximum":25},
+        "screwProjection": {"type":"number","minimum":0,"maximum":25}
+      },
+      "required":["thickness","radius","screwProjection"],
+      "additionalProperties":false
+    },
     "antennaTargets": {
       "type": "object",
       "properties": {

@@ -20,10 +20,11 @@ export const presets = [
 
 export type PresetId = typeof presets[number]['id']
 
-export function createPreset(id: PresetId): Project {
+export function createPreset(id: PresetId, fabrication: NonNullable<Project['fabrication']> = 'sheet'): Project {
   const left = id === 'custom' ? customProfile() : id === 'samson-cnc' || id === 'mixed' ? samson : shure
   const right = id === 'samson-cnc' ? samson : id === 'mixed' || id === 'shure' ? shure : null
   const p = defaultProject(structuredClone(left),structuredClone(right))
   if (id === 'compact-single') p.rack = rackEnvelope('10-inch')
-  return fitReceiverGeometry({...p,fabrication:'cnc'})
+  if (fabrication==='sheet' && id==='samson-cnc') p.centreWidth = 11
+  return fitReceiverGeometry({...p,fabrication})
 }

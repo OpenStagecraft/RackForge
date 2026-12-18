@@ -1,4 +1,4 @@
-import { adapterFeatures, adapterIds, INTERFACE } from './model.ts'
+import { adapterFeatures, adapterIds, INTERFACE, outerWidths, sheetEar } from './model.ts'
 import type { AdapterId, Ear, Hole, Profile, Project, Vec } from './model.ts'
 import { needsCentreAntennaChannel, resolveAntennaRouting } from './antenna.ts'
 import type { AntennaRoute } from './antenna.ts'
@@ -45,9 +45,10 @@ export function rackSlotTravel(rack: Project['rack']) {
 }
 
 export function earSpans(p: Project): [number,number] {
-  const occupied = p.left.chassis.width + (p.right?.chassis.width ?? 0) + p.leftOuter + p.rightOuter + (p.right ? p.centreWidth : 0)
+  const [leftOuter,rightOuter] = outerWidths(p)
+  const occupied = p.left.chassis.width + (p.right?.chassis.width ?? 0) + leftOuter + rightOuter + (p.right ? p.centreWidth : 0)
   const halfGap = (p.rack.panelWidth - occupied)/2
-  return [halfGap+p.leftOuter+p.offsetX,halfGap+p.rightOuter-p.offsetX]
+  return [halfGap+leftOuter+p.offsetX,halfGap+rightOuter-p.offsetX]
 }
 
 export function cncIntegralEar(p: Project, side: 'left' | 'right') {
@@ -62,11 +63,11 @@ export function integralEar(p: Project, side: 'left' | 'right') {
 }
 
 export function designWall(p: Project) {
-  return p.fabrication === 'cnc' ? 1.25 : p.print.wall
+  return p.fabrication === 'cnc' || p.fabrication === 'sheet' ? 1.25 : p.print.wall
 }
 
 export function earWall(p: Project, side: 'left' | 'right') {
-  return integralEar(p,side) ? designWall(p) : p.print.wall
+  return p.fabrication==='sheet' || integralEar(p,side) ? designWall(p) : p.print.wall
 }
 
 function featureThickness(p: Project, id: AdapterId, wall: number) {
@@ -84,6 +85,10 @@ export function minimumAdapterWidths(p: Project) {
   const wall = designWall(p)
   const half = Math.max(joint.rise + wall, wall + interconnect(p,'centre').clearance / 2,
     featureThickness(p,'innerLeft',wall),featureThickness(p,'innerRight',wall))
+  if (p.fabrication==='sheet') {
+    const [left,right] = outerWidths(p)
+    return {left,right,centre:Math.max(8,2*half+p.tolerance)}
+  }
   return {
     left: Math.max(integralEar(p,'left') ? 5 : separate,featureThickness(p,'outerLeft',earWall(p,'left'))),
     right: Math.max(integralEar(p,'right') ? 5 : separate,featureThickness(p,'outerRight',earWall(p,'right'))),
@@ -139,17 +144,19 @@ function planGeometry(p: Project): Layout {
     }
     return selected ?? recommended ?? minimum
   }
-  const separateEars = !integralEar(p,'left') || !integralEar(p,'right')
+  const sheet = p.fabrication==='sheet' ? sheetEar(p) : null
+  const [leftOuter,rightOuter] = outerWidths(p)
+  const separateEars = !sheet && (!integralEar(p,'left') || !integralEar(p,'right'))
   const earRange = earScrewRange(hw,p.frontSetback,p.fabrication==='cnc')
   const earLength = separateEars ? sizeScrew('ear','Ear attachment screw',hw.thread,earRange.minimum,earRange.maximum,hw.length) : 0
   const fit = p.tolerance
   const centreHalf = right ? (p.centreWidth - fit) / 2 : 0
-  const occupied = left.chassis.width + (right?.chassis.width ?? 0) + p.leftOuter + p.rightOuter + (right ? p.centreWidth : 0)
+  const occupied = left.chassis.width + (right?.chassis.width ?? 0) + leftOuter + rightOuter + (right ? p.centreWidth : 0)
   const remaining = rack.usableWidth - occupied
   const leftClear = remaining / 2 + p.offsetX
   const rightClear = remaining / 2 - p.offsetX
   const x0 = -occupied / 2 + p.offsetX
-  const x1 = x0 + p.leftOuter
+  const x1 = x0 + leftOuter
   const x2 = x1 + left.chassis.width
   const x3 = x2 + (right ? p.centreWidth : 0)
   const x4 = x3 + (right?.chassis.width ?? 0)
@@ -175,6 +182,11 @@ function planGeometry(p: Project): Layout {
   const {pocketWidth,projectedHead} = earHardwareEnvelope(hw)
   const minimumWidths = minimumAdapterWidths(p)
   if (p.fabrication === 'cnc') warn('cnc-review', 'CNC review dimensions are for geometric fit. Verify measured mounting points and have the shop review the flange and dovetail before ordering.')
+  if (sheet) {
+    warn('sheet-review','Sheet ear proof. Verify bend radius, minimum flange, mounting hardware and support with the fabricator before ordering.')
+    if (adapterIds.some(id=>p.adapters[id].channels.length)) warn('sheet-channels','Stored coax channels are disabled in sheet metal mode. Route jumpers separately.')
+    if (sheet.radius+sheet.thickness > y0) error('sheet-setback','Device setback must clear the outer bend radius.')
+  }
   if (rack.purpose === 'bench') warn('bench-envelope', 'Custom bench envelope. Its mounting dimensions differ from a standard 19-inch rack.')
   if (p.interfaceVersion !== INTERFACE) error('interface', 'Unsupported mating interface version.')
   if (rack.panelWidth <= rack.usableWidth || rack.railSpacing >= rack.panelWidth ||
@@ -189,7 +201,7 @@ function planGeometry(p: Project): Layout {
   if (h + rack.installZ > rack.unitHeight || h > Math.min(left.chassis.height, right?.chassis.height ?? Infinity)) {
     error('adapter-height', 'Adapter height exceeds the rack or projects above a chassis.')
   }
-  if (p.fabrication !== 'cnc' && wall < print.nozzle * 3) error('nozzle-wall', 'Use a wall thickness of at least three nominal nozzle widths.')
+  if (!sheet && p.fabrication !== 'cnc' && wall < print.nozzle * 3) error('nozzle-wall', 'Use a wall thickness of at least three nominal nozzle widths.')
   if (separateEars && (hw.clearance <= screwSizes[hw.thread].diameter || hw.headDiameter <= hw.clearance ||
       (hw.retention === 'captive' && hw.nutAF <= hw.clearance) ||
       (hw.retention === 'insert' && hw.insertDiameter <= hw.clearance))) {
@@ -259,7 +271,7 @@ function planGeometry(p: Project): Layout {
   const labels = {outerLeft: 'Left outer adapter', innerLeft: 'Left centre adapter', innerRight: 'Right centre adapter', outerRight: 'Right outer adapter'}
   function adapter(id: AdapterId) {
     const [profile, width, x, sign, role] = bounds[id]
-    if (!profile) return
+    if (!profile || (sheet && !role)) return
     const name = labels[id]
     const outerSide = id === 'outerLeft' ? 'left' : 'right'
     const integral = role === 0 && integralEar(p,outerSide)
@@ -268,7 +280,7 @@ function planGeometry(p: Project): Layout {
     const {depth} = profile.chassis
     const length = role ? jointDepth : depth
     const {options,holes,channels,face:side} = adapterFeatures(p,id)
-    const count = options.channels.length
+    const count = sheet ? 0 : options.channels.length
     const fromProfile = options.channelSource === 'profile'
     if (count && fromProfile && channels.length < count) {
       error('cable-profile', `${name}: profile has fewer than ${count} suggested channels for the ${side} side. Enter channel heights manually or update the profile.`)
@@ -379,26 +391,31 @@ function planGeometry(p: Project): Layout {
   adapterIds.forEach(adapter)
 
   function ear(options: Ear, index: 0 | 1, x: number, adapterW: number, sign: 1 | -1) {
-    const integral = integralEar(p,index ? 'right' : 'left')
+    const folded = sheet && (!index || right) ? sheet : null
+    const blankSheet = !!sheet && !folded
+    const thickness = sheet?.thickness ?? options.thickness
+    const bend = folded ? folded.thickness+folded.radius : 0
+    const integral = !!sheet || integralEar(p,index ? 'right' : 'left')
     const wall = earWall(p,index ? 'right' : 'left')
     const name = index ? right ? 'Right rack ear' : 'Right blanking panel' : 'Left rack ear'
     const width = earWidths[index]
     const railX = sign * (sign * rack.railSpacing / 2 - x)
     const bossX = adapterW / 2
-    const bncX = (adapterW + railX - railHalfX) / 2
-    if (options.thickness > y0 || options.thickness < wall) error('ear-thickness', `${name} thickness must be between the wall and device setback.`)
-    if (railX - railHalfX - wall < adapterW ||
+    const sideEdge = Math.max(adapterW,bend)
+    const bncX = (sideEdge + railX - railHalfX) / 2
+    if (thickness > y0 || (!sheet && thickness < wall)) error('ear-thickness', `${name} thickness must be between the wall and device setback.`)
+    if (railX - railHalfX - wall < sideEdge ||
         railX + railHalfX + wall > width ||
         (!integral && earBoltZ.some(z => z < projectedHead / 2 + wall || z > rack.panelHeight - projectedHead / 2 - wall))) {
       error('ear-width', `${name} cannot fit the rail and adapter hardware with the required edge material.`)
     }
-    if (!integral && seat.depth >= options.thickness - wall) error('ear-head', `${name} is too thin for the specified ear screw recess.`)
-    if (options.kind === 'metal') {
+    if (!integral && seat.depth >= thickness - wall) error('ear-head', `${name} is too thin for the specified ear screw recess.`)
+    if (!sheet && options.kind === 'metal') {
       uncertain('metal-ear', `${name}: match the hole pattern and setback against your metal ear or fabrication drawing.`)
       if (outerChannels[index].length) uncertain('metal-ear-cable', `${name}: the metal ear must have matching front edge cable reliefs or use a separate cable route.`)
     }
     const bncGlobalX = x + sign * bncX
-    frontBncAvailable[index] = options.thickness <= bnc.maxPanel && bncX - bodyR - wall >= adapterW &&
+    frontBncAvailable[index] = thickness <= bnc.maxPanel && bncX - bodyR - wall >= sideEdge &&
       bncX + bodyR + wall <= width && rack.panelHeight / 2 >= bodyR + wall &&
       Math.abs(bncGlobalX) + bodyR <= rack.usableWidth / 2 &&
       !near(bncX, railX, bodyR + railHalfX + wall)
@@ -408,21 +425,21 @@ function planGeometry(p: Project): Layout {
       } else {
         uncertain('front-bnc-clearance', `${name}: verify the actual bulkhead, RF plug and bend clearance behind the rail.`)
         parts.push({id: `front-bnc-${index}`, name: 'Front BNC bulkhead envelope', kind: 'metal', module: 'rf_bulkhead',
-          args: [bnc.bodyDiameter,bnc.diameter,flat,options.thickness,3,13,sign],
-          origin: [x + sign * bncX,-3,rack.panelHeight/2], size: [bnc.bodyDiameter,options.thickness+16,bnc.bodyDiameter]})
+          args: [bnc.bodyDiameter,bnc.diameter,flat,thickness,3,13,sign],
+          origin: [x + sign * bncX,-3,rack.panelHeight/2], size: [bnc.bodyDiameter,thickness+16,bnc.bodyDiameter]})
       }
     }
-    if (width > 110 && options.kind === 'printed') warn('wide-ear', integral ? `${name} has a long flange. Confirm stock size and support the receiver on a shelf.` : `${name} has a long span. Use a shelf and consider a metal flange.`)
+    if (width > 110 && (sheet || options.kind === 'printed')) warn('wide-ear', integral ? `${name} has a long flange. Confirm stock size and support the receiver on a shelf.` : `${name} has a long span. Use a shelf and consider a metal flange.`)
     const id = index ? right ? 'ear-right' : 'blanking-panel' : 'ear-left'
     const rackZ = [rack.panelHeight/2-rack.railHoleSpacing/2,rack.panelHeight/2+rack.railHoleSpacing/2]
-    const faceHoles: NonNullable<Part['faceHoles']> = rackZ.map(z=>({x:railX,z,diameter:rack.railHoleDiameter,travel:slotTravel,depth:options.thickness}))
-    if (!integral) faceHoles.push(...earBoltZ.map(z=>({x:bossX,z,diameter:hw.clearance,travel:0,depth:options.thickness,
+    const faceHoles: NonNullable<Part['faceHoles']> = rackZ.map(z=>({x:railX,z,diameter:rack.railHoleDiameter,travel:slotTravel,depth:thickness}))
+    if (!integral) faceHoles.push(...earBoltZ.map(z=>({x:bossX,z,diameter:hw.clearance,travel:0,depth:thickness,
       ...(seat.depth>0 ? {seat:{depth:seat.depth,diameter:hw.headDiameter,tapered:!!seat.angle}} : {})})))
-    if (options.frontBnc) faceHoles.push({x:bncX,z:rack.panelHeight/2,diameter:bnc.diameter,travel:0,depth:options.thickness})
+    if (options.frontBnc) faceHoles.push({x:bncX,z:rack.panelHeight/2,diameter:bnc.diameter,travel:0,depth:thickness})
     const rackDiameter = Math.min(6,rack.railHoleDiameter*0.9)
     for (const [hole,z] of rackZ.entries()) {
       screw(`${id}-rack-screw-${hole+1}`, `${name} rack screw reference`,[x+sign*railX,0,z],
-        {axis:'y',direction:1,diameter:rackDiameter,length:options.thickness+6,head:rackDiameter*1.8,headHeight:2.8},id)
+        {axis:'y',direction:1,diameter:rackDiameter,length:thickness+6,head:rackDiameter*1.8,headHeight:2.8},id)
     }
     if (!integral) for (const [hole,z] of earBoltZ.entries()) {
       const headHeight = seat.angle ? seat.depth : Math.min(screwSizes[hw.thread].diameter,3)
@@ -432,14 +449,59 @@ function planGeometry(p: Project): Layout {
         {axis:'y',direction:1,diameter:screwSizes[hw.thread].diameter,length:Math.max(0.1,earLength-(seat.angle ? seat.depth : 0)),
           head:hw.headDiameter,headHeight,tapered:!!seat.angle},id)
     }
-    parts.push({id, name, faceHoles, kind: options.kind === 'printed' ? 'printed' : 'metal',
-      module: 'rf_ear', args: [width,rack.panelHeight,options.thickness,y0,adapterW,bossX,integral ? [] : earBoltZ,hw.clearance,hw.headDiameter,integral ? 0 : seat.depth,
+    if (folded) {
+      const adapter = index ? 'outerRight' : 'outerLeft'
+      const {device,holes,options:mounting,face} = adapterFeatures(p,adapter)
+      if (!device) return
+      const depth = device.chassis.depth
+      const leg = y0 + (holes.length ? Math.min(depth,Math.max(35,...holes.map(hole=>hole.u+hole.diameter/2+wall+4))) : depth)
+      const sideHoles = holes.map(hole=>[y0+hole.u,z0+hole.z,hole.diameter])
+      if (width < Math.max(9.5,2*bend) || leg < Math.max(9.5,2*bend)) {
+        error('sheet-flange',`${name}: a leg is too short for the assumed 9.5 mm minimum flange and selected bend radius.`)
+      }
+      if (!holes.length) {
+        if (mounting.mode==='blank') uncertain('sheet-drill',`${name}: blank side leg. Measure the existing chassis holes before drilling or ordering.`)
+        else error('sheet-holes',`${name}: provide a side mounting pattern or choose a drillable blank.`)
+      }
+      if (holes.length) uncertain('sheet-screw',`${name}: check screw insertion and actual head projection against the configured ${folded.screwProjection} mm allowance. Side holes are straight clearance holes.`)
+      for (const [i,[y,z,d]] of sideHoles.entries()) {
+        const r = d/2+wall
+        if (y-r < Math.max(bend,y0) || y+r > leg || z-r < z0 || z+r > Math.min(rack.panelHeight,z0+device.chassis.height)) {
+          error('sheet-hole-edge',`${name}: chassis hole ${i+1} is too close to an edge or the bend.`)
+        }
+        if (sideHoles.slice(0,i).some(([oy,oz,od])=>Math.hypot(y-oy,z-oz)<(d+od)/2+wall)) {
+          error('sheet-hole-spacing',`${name}: chassis holes leave insufficient material between openings.`)
+        }
+      }
+      for (const [i,hole] of holes.entries()) {
+        if (!hole.thread || !folded.screwProjection) continue
+        const metric = /^M([0-9]+(?:\.[0-9]+)?)/i.exec(hole.thread)
+        const diameter = Math.min(metric ? Number(metric[1]) : hole.diameter,hole.diameter)
+        screw(`${id}-device-screw-${i+1}`,`${name} chassis screw reference`,
+          [x+sign*thickness,y0+hole.u,z0+hole.z],
+          {axis:'x',direction:sign===1 ? -1 : 1,diameter,length:thickness+Math.min(hole.maxInsertion ?? 3,3),
+            head:hole.head?.diameter ?? diameter*1.75,headHeight:folded.screwProjection},id)
+      }
+      for (const zone of [...device.vents ?? [],...device.connectors ?? []].filter(zone=>zone.face===face)) {
+        if (zone.u<leg-y0 && zone.z<rack.panelHeight-z0) error('sheet-keepout',`${name}: side leg covers a measured vent or connector.`)
+      }
+      const fascia = fuselages.find(part=>part.id===(index ? 'receiver-right-fascia' : 'receiver-left-fascia'))
+      if (fascia && overlaps(Math.min(x,x+sign*thickness),thickness,fascia.origin[0],fascia.size[0]) &&
+          overlaps(bend,leg-bend,fascia.origin[1],fascia.size[1])) error('sheet-fascia',`${name}: side leg intersects the front panel overhang.`)
+      parts.push({id,name:'Sheet metal '+name.toLowerCase(),faceHoles,kind:'metal',module:'rf_sheet_ear',
+        args:[width,rack.panelHeight,thickness,folded.radius,leg,railX,rack.railHoleSpacing,rack.railHoleDiameter,
+          slotTravel,options.frontBnc ? bncX : null,bnc.diameter,flat,sideHoles],
+        origin:[x,0,0],size:[width,leg,rack.panelHeight],sign,export:true})
+      return
+    }
+    parts.push({id, name, faceHoles, kind: !sheet && options.kind === 'printed' ? 'printed' : 'metal',
+      module: 'rf_ear', args: [width,rack.panelHeight,thickness,blankSheet ? thickness : y0,adapterW,bossX,integral ? [] : earBoltZ,hw.clearance,hw.headDiameter,integral ? 0 : seat.depth,
         railX,rack.railHoleSpacing,rack.railHoleDiameter, options.frontBnc ? bncX : null,bnc.diameter,flat,
         outerChannels[index].map(z => z + z0),channel.width,channel.depth,slotTravel,integral ? 0 : seat.angle],
-      origin: [x,0,0], size: [width,y0,rack.panelHeight], sign, export: options.kind === 'printed'})
+      origin: [x,0,0], size: [width,blankSheet ? thickness : y0,rack.panelHeight], sign, export: blankSheet || options.kind === 'printed'})
   }
-  ear(p.leftEar, 0, x1, p.leftOuter, -1)
-  ear(p.rightEar, 1, x4, p.rightOuter, 1)
+  ear(p.leftEar, 0, x1, leftOuter, -1)
+  ear(p.rightEar, 1, x4, rightOuter, 1)
   if (p.frontCentre) error('centre-rf', 'RF-DT1 occupies the centre barrel space. Use a wide rack ear or a separate rack panel for BNC bulkheads.')
   if (right) {
     const wings = p.rear.enabled ? Math.max(3, wall * 2) : 0

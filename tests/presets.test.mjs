@@ -10,7 +10,7 @@ import { library } from './fixture.mjs'
 
 const cadPackage = p => cncReviewFiles(p,library,'','')
 const manifest = p => JSON.parse(cadPackage(p)['cnc-manifest.json'])
-const withTargets = (id,left,right) => ({...createPreset(id),antennaTargets:{left,right}})
+const withTargets = (id,left,right) => ({...createPreset(id,'cnc'),antennaTargets:{left,right}})
 const projected = (layout,part) => layout.parts.filter(entry=>entry.id.startsWith(part) && entry.id!=='rear-bnc-panel' && entry.module!=='rf_reference_screw')
 
 test('every preset is a CNC layout with the intended width allowance and solid count', () => {
@@ -19,7 +19,7 @@ test('every preset is a CNC layout with the intended width allowance and solid c
     shure:[427.7,449,4], single:[217,449,4], 'compact-single':[217,220,2],
   }
   for (const item of presets) {
-    const p = createPreset(item.id)
+    const p = createPreset(item.id,'cnc')
     const [width,usable,parts] = expected[item.id]
     const layout = plan(p)
     assert.equal(p.fabrication,'cnc',item.id)
@@ -34,7 +34,7 @@ test('every preset is a CNC layout with the intended width allowance and solid c
 })
 
 test('native antenna defaults add no holes or channels', () => {
-  const mixed = createPreset('mixed')
+  const mixed = createPreset('mixed','cnc')
   assert.equal(nativeAntenna(mixed.left),'front')
   assert.equal(nativeAntenna(mixed.right),'rear')
   const layout = plan(withTargets('mixed','front','rear'))
@@ -77,7 +77,7 @@ test('front relocation puts BNC openings only where the rack flanges have room',
 })
 
 test('auto fit protects the stock behind a known screw head recess', () => {
-  const p = createPreset('mixed')
+  const p = createPreset('mixed','cnc')
   p.adapters.outerLeft.mode = 'custom'
   p.adapters.outerLeft.holes = [{u:20,z:10,diameter:3.5,head:{diameter:6,depth:5},thread:'M3',maxInsertion:4}]
   p.leftOuter = 5
@@ -87,7 +87,7 @@ test('auto fit protects the stock behind a known screw head recess', () => {
 })
 
 test('known rear plug projection can invalidate a bare chassis depth fit', () => {
-  const p = createPreset('single')
+  const p = createPreset('single','cnc')
   p.rack.depth = 170
   p.left.connectors = [{face:'rear',u:15,z:10,width:15,height:15,projection:20}]
   const layout = plan(p)

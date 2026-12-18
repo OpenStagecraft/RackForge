@@ -1,6 +1,6 @@
 import type { Kind, Part } from '../core/geometry.ts'
 import type { Vec } from '../core/model.ts'
-import { fastenerFaces, horizontalSlotOutline, previewCorners } from './previewLayout.ts'
+import { explodedOffset, fastenerFaces, horizontalSlotOutline, previewCorners } from './previewLayout.ts'
 
 export const paint: Record<Kind,string[]> = {
   device: ['#52657a','#394a5d','#62758b'],
@@ -10,10 +10,42 @@ export const paint: Record<Kind,string[]> = {
 }
 
 type Cutout = {x:number; z:number; diameter:number; travel:number}
-type Surface = {points:Vec[]; color:string; openings?:Cutout[]}
+type Surface = {points:Vec[]; color:string; openings?:Cutout[]; sideOpenings?:boolean}
 const boxFaces = [[0,1,3,2],[2,3,7,6],[0,1,5,4],[0,2,6,4],[1,3,7,5],[4,5,7,6]]
 
+function sheetSurfaces(part: Part, exploded: boolean, hasRightReceiver: boolean): Surface[] {
+  const [w,h,t,r,leg] = part.args.slice(0,5).map(Number)
+  const tangent = r+t
+  const [dx,dy,dz] = exploded ? explodedOffset(part,hasRightReceiver) : [0,0,0]
+  const [x,y,z] = part.origin
+  const sign = part.sign ?? 1
+  const world = ([u,v,k]:Vec):Vec => [x+dx+sign*u,y+dy+v,z+dz+k]
+  const base: Part = {...part,module:'box',sign:1,origin:[0,0,0] as Vec}
+  const front = partSurfaces({...base,origin:world([tangent,0,0]),sign,size:[w-tangent,t,h],
+    faceHoles:part.faceHoles?.map(hole=>({...hole,x:hole.x-tangent}))},false,false)
+  const holes = part.args[12] as number[][]
+  const side = partSurfaces({...base,size:[leg-tangent,t,h],faceHoles:holes.map(([y,z,diameter])=>
+    ({x:y-tangent,z,diameter,depth:t,travel:0}))},false,false).map(surface=>({
+      ...surface,points:surface.points.map(([u,v,k])=>world([v,u+tangent,k])),
+      openings:surface.openings?.map(hole=>({...hole,x:y+dy+tangent+hole.x,z:z+dz+hole.z})),sideOpenings:true,
+    }))
+  const bend: Surface[] = []
+  for (let i=0;i<12;i++) {
+    const ring = (index:number, radius:number, height:number) => {
+      const angle = index*Math.PI/24
+      return world([tangent-radius*Math.cos(angle),tangent-radius*Math.sin(angle),height])
+    }
+    for (const radius of [r,tangent]) bend.push({color:paint.metal[1],
+      points:[ring(i,radius,0),ring(i+1,radius,0),ring(i+1,radius,h),ring(i,radius,h)]})
+    for (const height of [0,h]) bend.push({color:paint.metal[2],
+      points:[ring(i,r,height),ring(i+1,r,height),ring(i+1,tangent,height),ring(i,tangent,height)]})
+  }
+  // Omit the straight-leg end caps at the bend tangency planes.
+  return [...front.filter((_,i)=>i!==3),...side.filter((_,i)=>i!==3),...bend]
+}
+
 function partSurfaces(part: Part, exploded: boolean, hasRightReceiver: boolean): Surface[] {
+  if (part.module==='rf_sheet_ear') return sheetSurfaces(part,exploded,hasRightReceiver)
   if (part.fastener) return fastenerFaces(part,exploded,hasRightReceiver)
   const size: Vec = part.module==='rf_ear' ? [part.size[0],Number(part.args[2]),part.size[2]] : part.size
   const corners = previewCorners({...part,size},exploded,hasRightReceiver)
@@ -97,9 +129,9 @@ export function renderPreview(parts: Part[], angle: number, exploded: boolean, a
       const y1 = Math.min(height-1,Math.floor(Math.max(ay,by,cy)-0.5))
       const stepU = (cy-ay)/determinant
       const stepV = (ay-by)/determinant
-      const [wx,,wz] = points[0]
-      const [ux,,uz] = points[i]
-      const [vx,,vz] = points[i+1]
+      const openingAxis = surface.sideOpenings ? 1 : 0
+      const wx = points[0][openingAxis], ux = points[i][openingAxis], vx = points[i+1][openingAxis]
+      const wz = points[0][2], uz = points[i][2], vz = points[i+1][2]
       for (let y=y0;y<=y1;y++) {
         let u = (x0+0.5-ax)*stepU-(cx-ax)*(y+0.5-ay)/determinant
         let v = (x0+0.5-ax)*stepV+(bx-ax)*(y+0.5-ay)/determinant

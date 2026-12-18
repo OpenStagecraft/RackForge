@@ -52,9 +52,19 @@ export type Hardware = {
   retention: 'captive' | 'insert' | 'metal'
   insertDiameter: number; insertDepth: number
 }
+export type SheetEar = {thickness:number; radius:number; screwProjection:number}
+export const defaultSheetEar: SheetEar = {thickness:1.5,radius:1.5,screwProjection:2}
+export function sheetEar(p: Project) { return p.sheet ?? defaultSheetEar }
+export function outerWidths(p: Project): [number,number] {
+  if (p.fabrication !== 'sheet') return [p.leftOuter,p.rightOuter]
+  const sheet = sheetEar(p)
+  const width = sheet.thickness+sheet.screwProjection
+  return [width,p.right ? width : 0]
+}
 export type Project = {
   schemaVersion: 1
-  fabrication?: 'cnc' | 'proof'
+  fabrication?: 'cnc' | 'proof' | 'sheet'
+  sheet?: SheetEar
   antennaTargets?: Partial<Record<'left' | 'right', 'front' | 'rear'>>
   interfaceVersion: string
   rack: {
@@ -92,7 +102,7 @@ export function adapterFeatures(p: Project, id: AdapterId) {
   const options = p.adapters[id]
   const holes = options.mode === 'profile' ? device?.mounts[face] ?? [] : options.mode === 'custom' ? options.holes : []
   const offsets = device?.cableChannelZ?.[face] ?? []
-  const channels = options.channelSource === 'profile' ? offsets.slice(0,options.channels.length) : options.channels
+  const channels = p.fabrication === 'sheet' ? [] : options.channelSource === 'profile' ? offsets.slice(0,options.channels.length) : options.channels
   return {device,face,owner,options,holes,channels,offsets}
 }
 

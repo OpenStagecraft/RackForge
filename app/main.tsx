@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import type { ChangeEvent, ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
-import { adapterIds, customProfile, GENERATOR, rackEnvelope, rackSizeOf, threadHardware } from '../core/model.ts'
+import { adapterIds, customProfile, GENERATOR, rackEnvelope, rackSizeOf, threadHardware, sheetEar, outerWidths } from '../core/model.ts'
 import type { AdapterId, Hole, Profile, Project, RackSize } from '../core/model.ts'
 import { projectProblem, readProfile, readProject } from '../core/io.ts'
 import { integralEar, plan, rackSlotTravel, wideEarThreshold } from '../core/geometry.ts'
@@ -83,7 +83,9 @@ function App() {
   const [autoFit,setAutoFit] = useState(true)
   const [customRack,setCustomRack] = useState(false)
   const rackSize = customRack ? 'custom' : rackSizeOf(p.rack)
-  const separateEars = !integralEar(p,'left') || !integralEar(p,'right')
+  const sheet = p.fabrication==='sheet'
+  const [leftOuter,rightOuter] = outerWidths(p)
+  const separateEars = !sheet && (!integralEar(p,'left') || !integralEar(p,'right'))
   const loadedPreset = presets.find(item=>item.id===preset)
   const benchSuggestion = useMemo(()=>suggestBenchFit(p),[p])
   const problem = useMemo(()=>projectProblem(p),[p])
@@ -178,7 +180,7 @@ function App() {
           return autoFit ? fitReceiverGeometry(next) : next
         })}/>}
       {layout.antennaRoutes?.filter(route=>route.side===side).map(route=><p key={route.side} className="micro">
-        {route.channels === 2 ? 'One coax channel on each side.' : 'One coax channel assigned for relocation.'}
+        {route.channels === 0 ? 'Route the coax jumpers externally.' : route.channels === 2 ? 'One coax channel on each side.' : 'One coax channel assigned for relocation.'}
         {route.externalPanel ? ` Use a separate ${route.target} bulkhead panel.` : ` Uses the generated ${route.target} bulkhead openings.`}
       </p>)}
       <Settings title="Dimensions and profile JSON">
@@ -224,7 +226,7 @@ function App() {
       <div className="fields">
         <Select label="Mounting mode" value={a.mode} onChange={v=>editable(draft=>{draft.adapters[key].mode=v as typeof a.mode})}
           options={ [['blank','Solid drillable blank'],['custom','Custom hole pattern'],['profile','Device profile pattern']] }/>
-        <Select label="RG316 channels" value={String(a.channels.length)} onChange={v=>editable(draft=>{
+        {!sheet && <><Select label="RG316 channels" value={String(a.channels.length)} onChange={v=>editable(draft=>{
           draft.adapters[key].channels=Array.from({length:Number(v)},(_,i)=>a.channels[i] ?? suggested?.[i] ?? Number(defaultZ[i].toFixed(2)))
         })} options={ [['0','None'],['1','One'],['2','Two']] }/>
         {a.channels.length > 0 && <Select label="Channel heights from" value={a.channelSource ?? 'manual'}
@@ -232,9 +234,9 @@ function App() {
           options={ [['manual','Enter heights manually'],['profile','Use device profile offsets']] }/>}
         {a.channelSource !== 'profile' && a.channels.map((z,i)=>field(`Channel ${i+1} height (mm)`,z,(draft,v)=>{draft.adapters[key].channels[i]=v}))}
         {a.channelSource === 'profile' && a.channels.length > 0 &&
-          <p className="micro">{suggested?.length ? `Profile heights: ${suggested.slice(0,a.channels.length).map(mm).join(', ')}` : 'This device side has no recorded channel heights.'}</p>}
+          <p className="micro">{suggested?.length ? `Profile heights: ${suggested.slice(0,a.channels.length).map(mm).join(', ')}` : 'This device side has no recorded channel heights.'}</p>}</>}
       </div>
-      {key.startsWith('outer') && <Toggle checked={a.reinforced} change={v=>editable(draft=>{draft.adapters[key].reinforced=v})}>Recess web between known screw pads</Toggle>}
+      {!sheet && key.startsWith('outer') && <Toggle checked={a.reinforced} change={v=>editable(draft=>{draft.adapters[key].reinforced=v})}>Recess web between known screw pads</Toggle>}
       {a.mode==='custom' && <>
         <p className="micro">Measure Y rearward from the device front and Z up from the chassis bottom.</p>
         {a.holes.map((hole,i)=><fieldset key={i}><legend>Hole {i+1}</legend><div className="fields">
@@ -266,7 +268,7 @@ function App() {
         {loadedPreset && preset !== 'custom' && <p className="micro">{loadedPreset.description}</p>}
         {receiver('left')}{receiver('right')}
         <Select label="Adapter design" value={p.fabrication ?? 'proof'}
-          options={ [['cnc','Integrated CNC brackets'],['proof','Separate ears (legacy proof)']] }
+          options={ [['cnc','Integrated CNC brackets'],['sheet','Sheet metal outer ears'],['proof','Separate ears (legacy proof)']] }
           onChange={v=>setProject(old=>{
             const next = {...old,fabrication:v as Project['fabrication']}
             return autoFit ? fitReceiverGeometry(next) : next
@@ -294,14 +296,20 @@ function App() {
         </Settings>
         <Settings title="Connector and rack ears">
           <div className="fields">
-            {field('Left outer thickness (mm)',p.leftOuter,(d,v)=>{d.leftOuter=v})}
-            {field('Right outer thickness (mm)',p.rightOuter,(d,v)=>{d.rightOuter=v})}
+            {!sheet && <>{field('Left outer thickness (mm)',p.leftOuter,(d,v)=>{d.leftOuter=v})}
+            {field('Right outer thickness (mm)',p.rightOuter,(d,v)=>{d.rightOuter=v})}</>}
+            {sheet && <>
+              {field('Sheet thickness (mm)',sheetEar(p).thickness,(d,v)=>{d.sheet={...sheetEar(d),thickness:v}})}
+              {field('Inside bend radius (mm)',sheetEar(p).radius,(d,v)=>{d.sheet={...sheetEar(d),radius:v}})}
+              {field('Chassis screw projection (mm)',sheetEar(p).screwProjection,(d,v)=>{d.sheet={...sheetEar(d),screwProjection:v}})}
+              <p className="micro">The sheet ears bolt to the receiver sides. The width budget includes screw heads. Route coax jumpers externally.</p>
+            </>}
             {p.right && field('Centre assembly width (mm)',p.centreWidth,(d,v)=>{d.centreWidth=v})}
             {p.right && field('Dovetail fit (mm)',p.tolerance,(d,v)=>{d.tolerance=v})}
             {field('Adapter height (mm)',p.adapterHeight,(d,v)=>{d.adapterHeight=v})}
             {(['leftEar','rightEar'] as const).map((key,index)=><fieldset key={key}>
               <legend>{key==='leftEar'?'Left ear':p.right?'Right ear':'Blanking panel'}</legend>
-              <Select label="Construction" value={p[key].kind} onChange={v=>setProject(old=>{
+              {!sheet && <><Select label="Construction" value={p[key].kind} onChange={v=>setProject(old=>{
                 const next = {...old,[key]:{...old[key],kind:v as 'printed'|'metal'}}
                 return autoFit ? fitReceiverGeometry(next) : next
               })}
@@ -316,7 +324,7 @@ function App() {
                 <p className="micro">{mm(layout.earWidths[index])} wide. {integralEar(p,index===0 ? 'left' : 'right') ? 'One piece' : 'Screwed together'}.
                   Automatic uses separate ears at {mm(wideEarThreshold)} or wider.</p>
               </>}
-              {field('Flange thickness (mm)',p[key].thickness,(d,v)=>{d[key].thickness=v})}
+              {field('Flange thickness (mm)',p[key].thickness,(d,v)=>{d[key].thickness=v})}</>}
               <Toggle checked={p[key].frontBnc} change={v=>editable(d=>{d[key].frontBnc=v})}
                 disabled={!p[key].frontBnc && !layout.frontBncAvailable[index]}>Front BNC port</Toggle>
               {!layout.frontBncAvailable[index] && <p className="micro">BNC body or flange does not clear the current panel.</p>}
@@ -392,9 +400,9 @@ function App() {
             <Numeric label="BNC flat from center (mm)" value={p.bnc.flat} nullable onChange={v=>editable(d=>{d.bnc.flat=v;if (v===null) delete d.bnc.rearDoubleFlat})}/>
             {field('BNC body clearance (mm)',p.bnc.bodyDiameter,(d,v)=>{d.bnc.bodyDiameter=v})}
             {field('BNC max panel (mm)',p.bnc.maxPanel,(d,v)=>{d.bnc.maxPanel=v})}
-            {field('Channel width (mm)',p.channel.width,(d,v)=>{d.channel.width=v})}
+            {!sheet && <>{field('Channel width (mm)',p.channel.width,(d,v)=>{d.channel.width=v})}
             {field('Channel depth (mm)',p.channel.depth,(d,v)=>{d.channel.depth=v})}
-            {field('Coax diameter (mm)',p.channel.diameter,(d,v)=>{d.channel.diameter=v})}
+            {field('Coax diameter (mm)',p.channel.diameter,(d,v)=>{d.channel.diameter=v})}</>}
             {field('Cable bend target (mm)',p.channel.bendRadius,(d,v)=>{d.channel.bendRadius=v})}
           </div>
           <p className="micro">RF-DT1 occupies the centre BNC barrel space. Use a wide rack ear or a separate RF panel.</p>
@@ -420,7 +428,7 @@ function App() {
             <div><dt>Remaining width</dt><dd>{mm(layout.remaining)}</dd></div>
             <div><dt>Margin after installation clearance</dt><dd>{mm(2 * Math.min(layout.leftClear,layout.rightClear) - p.rack.installX)}</dd></div>
             <div><dt>Chassis / rack height</dt><dd>{mm(layout.height)} / {mm(p.rack.unitHeight)}</dd></div>
-            <div><dt>Left / centre / right hardware</dt><dd>{mm(p.leftOuter)} / {mm(p.right?p.centreWidth:0)} / {mm(p.rightOuter)}</dd></div>
+            <div><dt>Left / centre / right hardware</dt><dd>{mm(leftOuter)} / {mm(p.right?p.centreWidth:0)} / {mm(rightOuter)}</dd></div>
             <div><dt>Left / right ear width</dt><dd>{layout.earWidths.map(mm).join(' / ')}</dd></div>
             <div><dt>Left / right side clearance</dt><dd>{mm(layout.leftClear)} / {mm(layout.rightClear)}</dd></div>
           </dl>
@@ -456,11 +464,11 @@ function App() {
           {notice && <p role="status" className="issue">{notice}</p>}
         </section>
         <section className="card exports">
-          <h2>CNC machining review</h2>
-          <p>Prepare a metal version after checking fit. The STEP exporter combines each generated rack ear and outer adapter into one bracket. If you reuse an existing ear, its separate adapter retains tap pilots for the attachment screws.</p>
+          <h2>{sheet ? 'Sheet metal and CNC review' : 'CNC machining review'}</h2>
+          <p>{sheet ? 'Export formed STEP for the sheet ears and separate solids for the centre hardware. The shop develops the flat pattern to match its tooling.' : 'Prepare a metal version after checking fit. The STEP exporter combines each generated rack ear and outer adapter into one bracket. If you reuse an existing ear, its separate adapter retains tap pilots for the attachment screws.'}</p>
           <div className="export-actions">
             <button type="button" className="primary" disabled={!configured}
-              onClick={()=>action(()=>download('rackforge-cnc-review.zip',makeZip(cncReviewFiles(p,library,cncStepScript,cncRequirements)),'application/zip'))}>Download CNC review package</button>
+              onClick={()=>action(()=>download(sheet ? 'rackforge-sheet-metal-review.zip' : 'rackforge-cnc-review.zip',makeZip(cncReviewFiles(p,library,cncStepScript,cncRequirements)),'application/zip'))}>{sheet ? 'Download sheet metal review package' : 'Download CNC review package'}</button>
           </div>
           <p className="micro">Generate the STEP solids locally using the package instructions. Submit individual STEP files with approved drawings to your machining service after measuring the hardware and getting a shop review.</p>
           {!configured && <p className="micro">Resolve blocking fit checks to enable CNC review exports.</p>}

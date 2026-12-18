@@ -1,0 +1,68 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { cncReviewFiles } from '../core/cnc.ts'
+import { partParameters, projectFiles } from '../core/export.ts'
+import { fitReceiverGeometry } from '../core/fit.ts'
+import { plan } from '../core/geometry.ts'
+import { readProject } from '../core/io.ts'
+import { createPreset, presets } from '../core/presets.ts'
+import { fixture, library } from './fixture.mjs'
+
+test('sheet ear thickness and screw heads determine the dual UR7 width budget', () => {
+  const p = createPreset('samson-cnc')
+  p.antennaTargets = {left:'rear',right:'rear'}
+  p.adapters.innerLeft.channels = [9]
+  const layout = plan(p)
+  assert.equal(layout.occupied,448)
+  assert.equal(layout.remaining,1)
+  assert.equal(layout.canExport,true)
+  assert.equal(layout.parts.filter(part=>part.module==='rf_sheet_ear').length,2)
+  assert.ok(!layout.parts.some(part=>part.id.startsWith('outer') || part.module==='rf_cable'))
+  assert.ok(layout.antennaRoutes.every(route=>route.channels===0))
+  assert.ok(layout.issues.some(issue=>issue.code==='sheet-channels'))
+  assert.ok(layout.issues.some(issue=>issue.code==='sheet-drill'))
+  assert.deepEqual(readProject(projectFiles(p,library)['project.json']),p)
+  p.centreWidth = 12
+  assert.equal(plan(p).canExport,false)
+  assert.equal(fitReceiverGeometry(p).centreWidth,11)
+})
+
+test('formed ear exports share rack slots and chassis clearance holes, with cut-through side holes', () => {
+  const p = {...fixture(),fabrication:'sheet'}
+  const files = cncReviewFiles(p,library,'','')
+  const parts = JSON.parse(files['cnc-manifest.json']).parts
+  const left = parts.find(part=>part.id==='ear-left')
+  assert.equal(left.module,'rf_sheet_ear')
+  assert.equal(left.handedness,-1)
+  assert.equal(left.taps,null)
+  assert.equal(left.parameters.rail_travel,2)
+  assert.equal(left.parameters.thickness,1.5)
+  assert.deepEqual(left.parameters.side_holes,[[124,11.1,3.4],[134,27.1,3.4]])
+  assert.equal(parts.find(part=>part.id==='ear-right').handedness,1)
+  assert.ok(projectFiles(p,library)['ear-left.scad'].includes('side_holes ='))
+  assert.match(files['CNC-REVIEW.md'],/develop the flat pattern/)
+
+  p.adapters.outerLeft.mode = 'custom'
+  p.adapters.outerLeft.holes = [{...p.left.mounts.left[0],u:0.2}]
+  assert.ok(plan(p).issues.some(issue=>issue.code==='sheet-hole-edge'))
+})
+
+test('sheet single-receiver projects use a flat right blanking panel', () => {
+  const p = createPreset('single')
+  const layout = plan(p)
+  assert.equal(layout.occupied,200.5)
+  const blank = layout.parts.find(part=>part.id==='blanking-panel')
+  assert.equal(partParameters(blank).thickness,1.5)
+  assert.equal(partParameters(blank).setback,1.5)
+  assert.equal(layout.canExport,true)
+})
+
+test('new projects and all built-in presets default to sheet metal', () => {
+  for (const preset of presets) {
+    const p = createPreset(preset.id)
+    const layout = plan(p)
+    assert.equal(p.fabrication,'sheet')
+    assert.equal(layout.canExport,true,preset.id)
+    assert.ok(layout.parts.some(part=>part.module==='rf_sheet_ear'),preset.id)
+  }
+})

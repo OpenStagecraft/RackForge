@@ -1,7 +1,7 @@
 import { strToU8, zipSync } from 'fflate'
 import { designWall, integralEar, joint, plan, rackSlotTravel } from './geometry.ts'
 import type { FastenerFit, Layout, Part, Value } from './geometry.ts'
-import { GENERATOR, INTERFACE } from './model.ts'
+import { GENERATOR, INTERFACE, outerWidths } from './model.ts'
 import type { Project } from './model.ts'
 import { projectProblem } from './io.ts'
 import { earScrewRange, headAngle, screwLengthLabel, suggestedLength, threadCallout } from './fasteners.ts'
@@ -40,6 +40,8 @@ const parameters: Record<string, string[]> = {
   rf_ear: ['width','height','thickness','setback','adapter_width','boss_x','bolt_z','ear_diameter',
     'head_diameter','head_depth','rail_x','rail_spacing','rail_diameter','bnc_x','bnc_diameter','bnc_flat',
     'channel_z','channel_width','channel_depth','rail_travel','head_angle'],
+  rf_sheet_ear: ['width','height','thickness','bend_radius','leg_depth','rail_x','rail_spacing','rail_diameter',
+    'rail_travel','bnc_x','bnc_diameter','bnc_flat','side_holes'],
   rf_rear: ['width','height','thickness','run','centre_width','wing','wing_z','lock_y','lock_z','lock_diameter',
     'port_x','bnc_diameter','bnc_flat','strain_relief','panel_bolt_z','panel_bolt_diameter'],
   rf_bnc_panel: ['width','height','thickness','bolt_z','bolt_diameter','port_x','bnc_diameter','bnc_flat','double_flat','strain_relief'],
@@ -80,7 +82,7 @@ export function coupons(library: string): Record<string,string> {
 export function hardwareList(p: Project, layout: Layout): string {
   const screwEntries = layout.parts.filter(part => part.module === 'rf_adapter')
   const ears = p.hardware
-  const earScrews = 2 * (['left','right'] as const).filter(side=>!integralEar(p,side)).length
+  const earScrews = p.fabrication==='sheet' ? 0 : 2 * (['left','right'] as const).filter(side=>!integralEar(p,side)).length
   const channelCount = layout.parts.filter(part => part.module === 'rf_cable').length
   const bncCount = layout.parts.filter(part => part.module === 'rf_bulkhead').length
   const {ear,centre,rear} = layout.joiningScrews
@@ -103,7 +105,9 @@ export function hardwareList(p: Project, layout: Layout): string {
         : ears.retention === 'captive' ? `- ${earScrews === 4 ? 'Four' : 'Two'} metal ${ears.thread} nuts. Check actual across flats and thickness against the pockets.`
         : ears.retention === 'insert' ? `- ${earScrews === 4 ? 'Four' : 'Two'} ${ears.thread} heat set inserts of the selected diameter and length.`
         : '- Fabricate or select the metal ear retention hardware before printing. The SCAD body includes pilot bores only.',
-    ] : ['- The integral outer brackets use the receiver hardware and rack screws.']),
+    ] : [p.fabrication==='sheet'
+      ? '- The sheet ears attach directly to the chassis. Match screw length to the sheet thickness and receiver insertion depth. Route coax jumpers externally.'
+      : '- The integral outer brackets use the receiver hardware and rack screws.']),
     ...(centre ? [`- Two ${callout(centre)} socket-head centre through screws (length under head), four washers and two matching locking nuts. Check service clearance at the rear tail.`] : []),
     ...(rear ? [`- Two ${callout(rear)} socket-head rear plate screws (length under head), four washers and two matching nuts. Verify the stack with the selected hardware.`,
       '- Secure the BNC bulkheads with their own panel nuts before fastening the plate to the carrier. Keep the inboard plugs and both tool paths accessible.'] : []),
@@ -123,6 +127,7 @@ export function hardwareList(p: Project, layout: Layout): string {
   return lines.join('\n')
 }
 export function dimensionSheet(p: Project, layout: Layout): string {
+  const [leftOuter,rightOuter] = outerWidths(p)
   const n = (value: number) => Number(value.toFixed(2))
   const rows = layout.parts.filter(part => part.export || part.kind === 'device')
     .filter(part => part.module !== 'rf_template')
@@ -133,7 +138,7 @@ export function dimensionSheet(p: Project, layout: Layout): string {
     `- Front panel width: ${p.rack.panelWidth} mm. Horizontal hole spacing: ${p.rack.railSpacing} mm.`,
     `- Usable chassis envelope: ${p.rack.usableWidth} mm wide × ${p.rack.unitHeight} mm high. ${p.rack.depth===null ? 'Depth unknown.' : 'Usable depth: '+p.rack.depth+' mm.'}`,
     `- Chassis assembly width: ${n(layout.occupied)} mm. Left/right remaining width: ${n(layout.leftClear)} / ${n(layout.rightClear)} mm.`,
-    `- Left/centre/right hardware: ${p.leftOuter} / ${p.right ? p.centreWidth : 0} / ${p.rightOuter} mm.`,
+    `- Left/centre/right hardware: ${n(leftOuter)} / ${p.right ? p.centreWidth : 0} / ${n(rightOuter)} mm.`,
     `- Receiver front setback: ${p.frontSetback} mm. Left/right flange spans: ${layout.earWidths.map(n).join(' / ')} mm.`,
     `- Mating interface: ${p.interfaceVersion}, ${p.tolerance} mm tolerance. Minimum modeled wall: ${designWall(p)} mm.`, '',
     '| Part | Installation origin X, Y, Z | Planning envelope X × Y × Z | Local +X |',

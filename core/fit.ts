@@ -1,5 +1,5 @@
 import { antennaCentreWidth, earWall, joint, minimumAdapterWidths, plan, rackSlotTravel } from './geometry.ts'
-import { adapterIds, adapterMount } from './model.ts'
+import { adapterIds, adapterMount, outerWidths, sheetEar } from './model.ts'
 import type { Profile, Project } from './model.ts'
 
 const roundUp = (value: number, step: number) => Number((Math.ceil((value - 1e-9) / step) * step).toFixed(2))
@@ -42,13 +42,15 @@ export function fitReceiverGeometry(p: Project): Project {
   const centreForRF = Math.max(minimum.centre,antennaCentreWidth(p))
   const centreMin = roundUp(rackBudget-deviceWidth >= leftMin+rightMin+centreForRF-1e-9
     ? centreForRF : minimum.centre,0.01)
+  const setback = p.fabrication==='sheet' ? sheetEar(p).radius+sheetEar(p).thickness
+    : Math.max(p.leftEar.thickness,p.rightEar.thickness)
   const current: Project = {
     ...p,
     adapterHeight,
-    leftOuter: Math.max(p.leftOuter,leftMin),
-    rightOuter: Math.max(p.rightOuter,rightMin),
+    leftOuter: p.fabrication==='sheet' ? p.leftOuter : Math.max(p.leftOuter,leftMin),
+    rightOuter: p.fabrication==='sheet' ? p.rightOuter : Math.max(p.rightOuter,rightMin),
     centreWidth: p.right ? Math.max(p.centreWidth,centreMin) : p.centreWidth,
-    frontSetback: Math.max(p.frontSetback,p.leftEar.thickness,p.rightEar.thickness),
+    frontSetback: Math.max(p.frontSetback,setback),
   }
   const issues = errors(current)
   const baseline = new Set(issues.filter(issue => !widthCodes.has(issue.code)).map(issue => issue.code + issue.message))
@@ -59,12 +61,14 @@ export function fitReceiverGeometry(p: Project): Project {
     const slack = rackBudget - 2 * Math.abs(offsetX) - deviceWidth
     const floor = leftMin + rightMin + (p.right ? centreMin : 0)
     if (slack < floor) continue
-    const extra = current.leftOuter + current.rightOuter + (p.right ? current.centreWidth : 0) - floor
+    const [currentLeft,currentRight] = outerWidths(current)
+    const extra = currentLeft + currentRight + (p.right ? current.centreWidth : 0) - floor
     const fraction = extra > 0 ? Math.min(1,(slack-floor)/extra) : 0
     const shrink = (width: number, low: number) => Math.max(low,Math.floor((low+(width-low)*fraction+1e-8)*100)/100)
     const candidate: Project = {
       ...current, offsetX,
-      leftOuter: shrink(current.leftOuter,leftMin), rightOuter: shrink(current.rightOuter,rightMin),
+      leftOuter: p.fabrication==='sheet' ? p.leftOuter : shrink(current.leftOuter,leftMin),
+      rightOuter: p.fabrication==='sheet' ? p.rightOuter : shrink(current.rightOuter,rightMin),
       centreWidth: p.right ? shrink(current.centreWidth,centreMin) : current.centreWidth,
     }
     if (errors(candidate).every(issue => baseline.has(issue.code + issue.message))) return candidate

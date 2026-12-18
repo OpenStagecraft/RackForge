@@ -155,7 +155,22 @@ def bnc_panel(p, _):
     return shape
 
 
-BUILD = {"rf_adapter": adapter, "rf_ear": ear, "rf_rear": rear, "rf_bnc_panel": bnc_panel}
+def sheet_ear(p, _):
+    w, h, t = p["width"], p["height"], p["thickness"]
+    r = p["bend_radius"]
+    tangent = r + t
+    face = ear(dict(p, setback=t), None, separate=False, cut_channels=False)
+    face = face.intersect(box(w - tangent, t, h, tangent))
+    center = cq.Vector(tangent, tangent, 0)
+    bend = cq.Solid.makeCylinder(tangent, h, center).cut(cq.Solid.makeCylinder(r, h, center))
+    bend = bend.intersect(box(tangent, tangent, h))
+    side = box(t, p["leg_depth"] - tangent, h, 0, tangent)
+    for y, z, d in p["side_holes"]:
+        side = side.cut(bore(d, t + 2 * E, -E, y, z, X))
+    return face.fuse(bend, side)
+
+
+BUILD = {"rf_adapter": adapter, "rf_ear": ear, "rf_rear": rear, "rf_bnc_panel": bnc_panel, "rf_sheet_ear": sheet_ear}
 
 
 def build_part(part):

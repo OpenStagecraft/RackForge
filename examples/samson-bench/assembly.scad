@@ -231,6 +231,29 @@ module rf_reference_screw(axis,direction,d,length,head,head_h,tapered=false) {
     }
 }
 
+// Formed sheet with one vertical 90 degree bend and two tangent straight legs.
+module rf_sheet_ear(w,h,t,r,leg,rail_x,rail_spacing,rail_d,travel,bnc_x,bnc_d,bnc_flat,holes) {
+    bend=r+t;
+    union() {
+        intersection() {
+            rf_ear(w,h,t,t,0,0,[],0,0,0,rail_x,rail_spacing,rail_d,bnc_x,bnc_d,bnc_flat,[],0,0,travel);
+            translate([bend,0,0]) cube([w-bend,t,h]);
+        }
+        intersection() {
+            cube([bend,bend,h]);
+            translate([bend,bend,0]) difference() {
+                cylinder(r=bend,h=h);
+                translate([0,0,-rf_e]) cylinder(r=r,h=h+2*rf_e);
+            }
+        }
+        difference() {
+            translate([0,bend,0]) cube([t,leg-bend,h]);
+            for (hole=holes)
+                rf_x_bore(-rf_e,hole[0],hole[1],hole[2],t+2*rf_e);
+        }
+    }
+}
+
 // Samson Synth 7 UR7
 color([0.22, 0.26, 0.32]) translate([-221.85, 6, 0.1]) rf_box(215, 189, 45);
 // Samson Synth 7 UR7

@@ -212,6 +212,16 @@ try {
         cylinder(d1=${head_diameter}-0.1,d2=${ear_diameter}-0.1,h=${head_depth});
     }
   }`)
+  const sheet = {...fixture(),fabrication:'sheet'}
+  const sheetFiles = projectFiles(sheet,library)
+  for (const ear of plan(sheet).parts.filter(part=>part.module==='rf_sheet_ear')) {
+    render(ear.id+'.scad',sheetFiles[ear.id+'.scad'],ear.size,'sheet-')
+    const {thickness,side_holes} = partParameters(ear)
+    for (const [y,z,d] of side_holes) expectEmpty('through chassis hole in '+ear.id,`intersection() {
+      ${call(ear)}
+      rf_x_bore(-0.1,${y},${z},${d-0.1},${thickness+0.2});
+    }`)
+  }
   const ur7 = profile('samson-ur7')
   const bench = defaultProject(ur7,ur7)
   Object.assign(bench.rack,{panelWidth:500,railSpacing:482,usableWidth:470,depth:350})
